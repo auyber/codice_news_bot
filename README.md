@@ -27,7 +27,7 @@ pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
 
 ## Status atual
 
-O projeto está na **Fase 1 (backend básico)**. O que já funciona hoje:
+O projeto está entre a **Milestone 0 (Construção)**, que fecha a base e a padronização do código, e a **Milestone 1 (Backend)**, já em andamento. O que já funciona hoje:
 
 - Servidor Express com rotas separadas por arquivo (`/news` e `/carousel`)
 - Banco SQLite com Sequelize; a tabela `articles` é criada ao subir o servidor
@@ -63,7 +63,7 @@ node index.js
 
 O servidor sobe em `http://localhost:3000`.
 
-**No ar:** ainda não publicado. O deploy está previsto para a Fase 4.
+**No ar:** ainda não publicado. O deploy está previsto para a Milestone 4.
 
 ## Endpoints disponíveis hoje
 
@@ -75,11 +75,13 @@ O servidor sobe em `http://localhost:3000`.
 
 ## Roadmap
 
-- [x] Fase 0 — Setup do projeto
-- [ ] Fase 1 — Backend básico (modelo pronto para RSS → falta a busca automática nos feeds, com filtro por data)
-- [ ] Fase 2 — Gerador de imagens (Playwright, HTML → PNG)
-- [ ] Fase 3 — Frontend (painel de seleção de notícias)
-- [ ] Fase 4 — Melhorias (deploy opcional, histórico, etc.)
+O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_news_bot/milestones), com uma issue por tarefa. Resumo:
+
+- [ ] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
+- [ ] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data) e rotas `/api/news`
+- [ ] **Milestone 2: Gerador de imagens** — template do carrossel e HTML → PNG com Playwright
+- [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
+- [ ] **Milestone 4: Melhorias** — preview dos slides, histórico, busca automática agendada, modo de IA opcional e deploy
 
 ---
 
