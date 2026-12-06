@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { getAll, getAllArticles } = require("../controllers/newsController")
+const { getAllArticles } = require("../controllers/newsController")
 
 router.get("/", getAllArticles);
 
