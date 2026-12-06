@@ -46,8 +46,8 @@ data), geração de imagens (Playwright), painel web (frontend) e modo de IA opc
 
 - **Node.js + Express** — servidor/API
 - **Sequelize + SQLite** — banco de dados
-- *(planejado)* **Playwright** — renderizar HTML → PNG pros slides
-- *(planejado)* **HTML/CSS/JS puro** — painel web
+- _(planejado)_ **Playwright** — renderizar HTML → PNG pros slides
+- _(planejado)_ **HTML/CSS/JS puro** — painel web
 
 ## Como rodar
 
@@ -67,10 +67,10 @@ O servidor sobe em `http://localhost:3000`.
 
 ## Endpoints disponíveis hoje
 
-| Método | Rota | O que faz |
-|--------|------|-----------|
-| `GET`  | `/` | Teste rápido: responde "Hello World!" |
-| `GET`  | `/news` | Lista as notícias salvas no banco (JSON) |
+| Método | Rota        | O que faz                                                                      |
+| ------ | ----------- | ------------------------------------------------------------------------------ |
+| `GET`  | `/`         | Teste rápido: responde "Hello World!"                                          |
+| `GET`  | `/news`     | Lista as notícias salvas no banco (JSON)                                       |
 | `GET`  | `/carousel` | Rota reservada para o carrossel; por enquanto só confirma que está funcionando |
 
 ## Roadmap
