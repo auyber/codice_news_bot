@@ -27,7 +27,7 @@ pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
 
 ## Status atual
 
-O projeto está entre a **Milestone 0 (Construção)**, que fecha a base e a padronização do código, e a **Milestone 1 (Backend)**, já em andamento. O que já funciona hoje:
+A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 1 (Backend)**. O que já funciona hoje:
 
 - Servidor Express com rotas separadas por arquivo (`/news` e `/carousel`)
 - Banco SQLite com Sequelize; a tabela `articles` é criada ao subir o servidor
@@ -51,7 +51,7 @@ data), geração de imagens (Playwright), painel web (frontend) e modo de IA opc
 
 ## Como rodar
 
-Pré-requisito: Node.js 18.11 ou superior.
+Pré-requisito: Node.js 24 (definido no `.nvmrc`; com nvm, rode `nvm install`).
 
 ```bash
 # 1. instalar dependências
@@ -77,7 +77,7 @@ O servidor sobe em `http://localhost:3000`.
 
 O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_news_bot/milestones), com uma issue por tarefa. Resumo:
 
-- [ ] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
+- [x] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
 - [ ] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data) e rotas `/api/news`
 - [ ] **Milestone 2: Gerador de imagens** — template do carrossel e HTML → PNG com Playwright
 - [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
