@@ -51,14 +51,14 @@ data), geração de imagens (Playwright), painel web (frontend) e modo de IA opc
 
 ## Como rodar
 
-Pré-requisito: Node.js instalado.
+Pré-requisito: Node.js 18.11 ou superior.
 
 ```bash
 # 1. instalar dependências
 npm install
 
 # 2. iniciar o servidor
-node index.js
+npm run dev
 ```
 
 O servidor sobe em `http://localhost:3000`.
