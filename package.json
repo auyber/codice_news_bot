@@ -9,9 +9,9 @@
     "lint:fix": "prettier --write .",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "author": "",
+  "author": "Auyber Genesini Moura",
   "license": "MIT",
-  "description": "",
+  "description": "Gera carrosséis de notícias de tecnologia para o Instagram a partir de feeds RSS",
   "dependencies": {
     "express": "^5.2.1",
     "sequelize": "^6.37.8",
