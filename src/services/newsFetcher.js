@@ -1,4 +1,5 @@
 const Parser = require("rss-parser");
+const Article = require("../models/Article");
 
 const parser = new Parser({
   headers: {
@@ -29,4 +30,21 @@ const fetchFeed = async (feed) => {
   return result.items.map((item) => toArticle(item, feed.name));
 };
 
-module.exports = { fetchFeed, FEEDS };
+const saveArticles = async (articles) => {
+  let created = 0;
+
+  for (const article of articles) {
+    const [, wasCreated] = await Article.findOrCreate({
+      where: { guid: article.guid },
+      defaults: article,
+    });
+
+    if (wasCreated) {
+      created++;
+    }
+  }
+
+  return created;
+};
+
+module.exports = { fetchFeed, saveArticles, FEEDS };
