@@ -1,0 +1,32 @@
+const Parser = require("rss-parser");
+
+const parser = new Parser({
+  headers: {
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  },
+});
+
+const FEEDS = [
+  { name: "TabNews", url: "https://www.tabnews.com.br/recentes/rss" },
+  { name: "Tecnoblog", url: "https://tecnoblog.net/feed/" },
+  { name: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index" },
+];
+
+const toArticle = (item, source) => {
+  return {
+    guid: item.guid || item.id || item.link,
+    title: item.title,
+    link: item.link,
+    summary: item.contentSnippet,
+    source: source,
+    publishedAt: item.isoDate,
+  }
+};
+
+const fetchFeed = async (feed) => {
+  const result = await parser.parseURL(feed.url);
+  return result.items.map((item) => toArticle(item, feed.name));
+};
+
+module.exports = { fetchFeed, FEEDS };
