@@ -6,6 +6,9 @@ const parser = new Parser({
     "User-Agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
   },
+  customFields: {
+    item: [["media:content", "mediaContent"]],
+  },
 });
 
 const FEEDS = [
@@ -45,6 +48,7 @@ const toArticle = (item, feed) => {
     source: feed.name,
     category: feed.category,
     publishedAt: item.isoDate,
+    imageUrl: item.mediaContent?.$?.url || null,
   };
 };
 
