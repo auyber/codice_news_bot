@@ -39,12 +39,13 @@ A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 
 - Salvamento sem repetir: cada notícia é procurada pelo `guid` e só é criada se
   ainda não existir (`findOrCreate`). Rodar a busca de novo não duplica nada
 - Rota `POST /api/news/fetch`, que lê os 3 feeds, salva as notícias novas e
-  responde com quantas entraram
-- Rota `GET /api/news`, que lista as notícias salvas no banco
+  responde com quantas entraram e quais feeds falharam. Se um feed falhar, os
+  outros continuam sendo buscados
+- Rota `GET /api/news`, que lista as notícias salvas no banco, da mais nova para a
+  mais antiga, com filtro opcional por data (`from` e `to`)
 
-O que ainda **não** existe nesta versão: limpeza do resumo das notícias, tratamento
-de feed que falha (hoje, se um feed cair, a busca inteira para), categoria e imagem
-da notícia, filtro por data, geração de imagens (Playwright), painel web (frontend)
+O que ainda **não** existe nesta versão: limpeza do resumo das notícias, categoria e
+imagem da notícia, geração de imagens (Playwright), painel web (frontend)
 e modo de IA opcional.
 
 ## Stack
@@ -73,12 +74,12 @@ O servidor sobe em `http://localhost:3000`.
 
 ## Endpoints disponíveis hoje
 
-| Método | Rota              | O que faz                                                                                     |
-| ------ | ----------------- | --------------------------------------------------------------------------------------------- |
-| `GET`  | `/`               | Teste rápido: responde "Hello World!"                                                         |
-| `GET`  | `/api/news`       | Lista as notícias salvas no banco (JSON)                                                      |
-| `POST` | `/api/news/fetch` | Lê os feeds RSS, salva as notícias novas e responde `{ "created": <quantas notícias novas> }` |
-| `GET`  | `/api/carousel`   | Rota reservada para o carrossel; por enquanto só confirma que está funcionando                |
+| Método | Rota              | O que faz                                                                                                                       |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`               | Teste rápido: responde "Hello World!"                                                                                           |
+| `GET`  | `/api/news`       | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD` |
+| `POST` | `/api/news/fetch` | Lê os feeds RSS e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                  |
+| `GET`  | `/api/carousel`   | Rota reservada para o carrossel; por enquanto só confirma que está funcionando                                                  |
 
 ### Exemplo de uso
 
@@ -87,13 +88,19 @@ Com o servidor rodando, em outro terminal:
 ```bash
 # buscar e salvar as notícias novas dos feeds
 curl -X POST http://localhost:3000/api/news/fetch
-# resposta: {"created":94}
+# resposta: {"created":94,"failed":[]}
 
 # listar o que está salvo
 curl http://localhost:3000/api/news
+
+# listar só as notícias publicadas em um período (datas em UTC)
+curl "http://localhost:3000/api/news?from=2026-12-10&to=2026-12-15"
 ```
 
-Rodar o `POST` de novo logo em seguida responde `{"created":0}`: as notícias já
+Os dois parâmetros de data são opcionais e podem ser usados sozinhos. O `to`
+inclui o dia inteiro. Uma data inválida responde `400`.
+
+Rodar o `POST` de novo logo em seguida responde `{"created":0,"failed":[]}`: as notícias já
 estão no banco e não são duplicadas.
 
 ## Estrutura do projeto
