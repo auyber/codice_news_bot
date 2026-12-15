@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
-const { getAllArticles } = require("../controllers/newsController");
+const { getAllArticles, fetchNews } = require("../controllers/newsController");
 
 router.get("/", getAllArticles);
+router.post("/fetch", fetchNews);
 
 module.exports = router;

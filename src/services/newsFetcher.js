@@ -11,7 +11,10 @@ const parser = new Parser({
 const FEEDS = [
   { name: "TabNews", url: "https://www.tabnews.com.br/recentes/rss" },
   { name: "Tecnoblog", url: "https://tecnoblog.net/feed/" },
-  { name: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index" },
+  {
+    name: "Ars Technica",
+    url: "https://feeds.arstechnica.com/arstechnica/index",
+  },
 ];
 
 const toArticle = (item, source) => {
@@ -22,7 +25,7 @@ const toArticle = (item, source) => {
     summary: item.contentSnippet,
     source: source,
     publishedAt: item.isoDate,
-  }
+  };
 };
 
 const fetchFeed = async (feed) => {
@@ -47,4 +50,15 @@ const saveArticles = async (articles) => {
   return created;
 };
 
-module.exports = { fetchFeed, saveArticles, FEEDS };
+const fetchAndSaveAll = async () => {
+  let total = 0;
+
+  for (const feed of FEEDS) {
+    const articles = await fetchFeed(feed);
+    total += await saveArticles(articles);
+  }
+
+  return total;
+};
+
+module.exports = { fetchFeed, saveArticles, FEEDS, fetchAndSaveAll };
