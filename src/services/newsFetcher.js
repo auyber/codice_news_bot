@@ -17,12 +17,26 @@ const FEEDS = [
   },
 ];
 
+const cleanSummary = (text, title) => {
+  if (!text) {
+    return "";
+  }
+
+  let summary = text.trim();
+
+  if (title && summary.endsWith(title)) {
+    summary = summary.slice(0, -title.length);
+  }
+
+  return summary.replace(/\s+/g, " ").trim();
+};
+
 const toArticle = (item, source) => {
   return {
     guid: item.guid || item.id || item.link,
     title: item.title,
     link: item.link,
-    summary: item.contentSnippet,
+    summary: cleanSummary(item.contentSnippet, item.title),
     source: source,
     publishedAt: item.isoDate,
   };
