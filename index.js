@@ -9,8 +9,8 @@ app.get("/", (req, res) => {
 });
 
 app.use(express.json());
-app.use("/news", newsRouter);
-app.use("/carousel", carouselRouter);
+app.use("/api/news", newsRouter);
+app.use("/api/carousel", carouselRouter);
 Article.sync()
   .then(() => console.log("Article Synchronized"))
   .catch((err) => console.log("Connection error: ", err));
