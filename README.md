@@ -29,23 +29,29 @@ pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
 
 A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 1 (Backend)**. O que já funciona hoje:
 
-- Servidor Express com rotas separadas por arquivo (`/news` e `/carousel`)
+- Servidor Express com rotas separadas por arquivo, todas sob o prefixo `/api`
+  (`/api/news` e `/api/carousel`)
 - Banco SQLite com Sequelize; a tabela `articles` é criada ao subir o servidor
-- Modelo `Article` já pensado para os feeds RSS: `guid` único (para não repetir
+- Modelo `Article` pensado para os feeds RSS: `guid` único (para não repetir
   notícia), título, resumo, link, fonte, categoria, imagem e data de publicação
-- Rota que lista as notícias salvas no banco
+- Leitura automática de 3 feeds RSS (TabNews, Tecnoblog e Ars Technica) com o
+  `rss-parser`
+- Salvamento sem repetir: cada notícia é procurada pelo `guid` e só é criada se
+  ainda não existir (`findOrCreate`). Rodar a busca de novo não duplica nada
+- Rota `POST /api/news/fetch`, que lê os 3 feeds, salva as notícias novas e
+  responde com quantas entraram
+- Rota `GET /api/news`, que lista as notícias salvas no banco
 
-O CRUD manual (criar e editar notícia pela API) foi removido: as notícias vão
-entrar só pela busca automática nos feeds RSS, que é a próxima etapa. Por isso,
-hoje a listagem volta vazia.
-
-O que ainda **não** existe nesta versão: busca automática via RSS (com filtro por
-data), geração de imagens (Playwright), painel web (frontend) e modo de IA opcional.
+O que ainda **não** existe nesta versão: limpeza do resumo das notícias, tratamento
+de feed que falha (hoje, se um feed cair, a busca inteira para), categoria e imagem
+da notícia, filtro por data, geração de imagens (Playwright), painel web (frontend)
+e modo de IA opcional.
 
 ## Stack
 
 - **Node.js + Express** — servidor/API
 - **Sequelize + SQLite** — banco de dados
+- **rss-parser** — leitura dos feeds RSS
 - _(planejado)_ **Playwright** — renderizar HTML → PNG pros slides
 - _(planejado)_ **HTML/CSS/JS puro** — painel web
 
@@ -67,11 +73,44 @@ O servidor sobe em `http://localhost:3000`.
 
 ## Endpoints disponíveis hoje
 
-| Método | Rota        | O que faz                                                                      |
-| ------ | ----------- | ------------------------------------------------------------------------------ |
-| `GET`  | `/`         | Teste rápido: responde "Hello World!"                                          |
-| `GET`  | `/news`     | Lista as notícias salvas no banco (JSON)                                       |
-| `GET`  | `/carousel` | Rota reservada para o carrossel; por enquanto só confirma que está funcionando |
+| Método | Rota              | O que faz                                                                                     |
+| ------ | ----------------- | --------------------------------------------------------------------------------------------- |
+| `GET`  | `/`               | Teste rápido: responde "Hello World!"                                                         |
+| `GET`  | `/api/news`       | Lista as notícias salvas no banco (JSON)                                                      |
+| `POST` | `/api/news/fetch` | Lê os feeds RSS, salva as notícias novas e responde `{ "created": <quantas notícias novas> }` |
+| `GET`  | `/api/carousel`   | Rota reservada para o carrossel; por enquanto só confirma que está funcionando                |
+
+### Exemplo de uso
+
+Com o servidor rodando, em outro terminal:
+
+```bash
+# buscar e salvar as notícias novas dos feeds
+curl -X POST http://localhost:3000/api/news/fetch
+# resposta: {"created":94}
+
+# listar o que está salvo
+curl http://localhost:3000/api/news
+```
+
+Rodar o `POST` de novo logo em seguida responde `{"created":0}`: as notícias já
+estão no banco e não são duplicadas.
+
+## Estrutura do projeto
+
+```
+index.js                      # cria o servidor e monta as rotas
+src/
+  database.js                 # conexão com o SQLite (Sequelize)
+  models/Article.js           # tabela articles
+  routes/                     # endereços da API (news, carousel)
+  controllers/newsController.js  # o que cada rota faz
+  services/newsFetcher.js     # lê os feeds RSS e salva as notícias
+```
+
+O caminho de um pedido é: **rota → controller → service/model**. A rota só liga o
+endereço à função, o controller responde ao pedido e o service faz o trabalho de
+ler e salvar.
 
 ## Roadmap
 
@@ -82,6 +121,18 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [ ] **Milestone 2: Gerador de imagens** — template do carrossel e HTML → PNG com Playwright
 - [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
 - [ ] **Milestone 4: Melhorias** — preview dos slides, histórico, busca automática agendada, modo de IA opcional e deploy
+
+## Uso de IA neste projeto
+
+Este é um projeto de aprendizado, e o uso de IA é aberto:
+
+- O código foi **escrito à mão pelo autor**, assim como os commits e as mudanças
+  no GitHub.
+- O **Claude (Anthropic)** foi usado como mentor e revisor: explicou conceitos
+  passo a passo, ajudou a organizar milestones e issues, revisou o andamento e
+  **escreveu e atualizou a documentação deste README**.
+- Também foram criadas aulas em vídeo explicando o código, a partir do próprio
+  projeto, para reforçar o aprendizado.
 
 ---
 
