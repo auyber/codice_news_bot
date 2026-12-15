@@ -51,14 +51,20 @@ const saveArticles = async (articles) => {
 };
 
 const fetchAndSaveAll = async () => {
-  let total = 0;
+  let created = 0;
+  const failed = [];
 
   for (const feed of FEEDS) {
-    const articles = await fetchFeed(feed);
-    total += await saveArticles(articles);
+    try {
+      const articles = await fetchFeed(feed);
+      created += await saveArticles(articles);
+    } catch (err) {
+      console.log(`Failed to fetch ${feed.name}:`, err.message);
+      failed.push(feed.name);
+    }
   }
 
-  return total;
+  return { created, failed };
 };
 
 module.exports = { fetchFeed, saveArticles, FEEDS, fetchAndSaveAll };

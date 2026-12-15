@@ -39,8 +39,8 @@ const getAllArticles = async (req, res) => {
 
 const fetchNews = async (req, res) => {
   try {
-    const created = await fetchAndSaveAll();
-    res.json({ created });
+    const result = await fetchAndSaveAll();
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch news" });
   }
