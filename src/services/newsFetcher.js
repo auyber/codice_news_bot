@@ -9,11 +9,16 @@ const parser = new Parser({
 });
 
 const FEEDS = [
-  { name: "TabNews", url: "https://www.tabnews.com.br/recentes/rss" },
-  { name: "Tecnoblog", url: "https://tecnoblog.net/feed/" },
+  {
+    name: "TabNews",
+    url: "https://www.tabnews.com.br/recentes/rss",
+    category: "DEV",
+  },
+  { name: "Tecnoblog", url: "https://tecnoblog.net/feed/", category: "TECH" },
   {
     name: "Ars Technica",
     url: "https://feeds.arstechnica.com/arstechnica/index",
+    category: "TECH",
   },
 ];
 
@@ -31,20 +36,21 @@ const cleanSummary = (text, title) => {
   return summary.replace(/\s+/g, " ").trim();
 };
 
-const toArticle = (item, source) => {
+const toArticle = (item, feed) => {
   return {
     guid: item.guid || item.id || item.link,
     title: item.title,
     link: item.link,
     summary: cleanSummary(item.contentSnippet, item.title),
-    source: source,
+    source: feed.name,
+    category: feed.category,
     publishedAt: item.isoDate,
   };
 };
 
 const fetchFeed = async (feed) => {
   const result = await parser.parseURL(feed.url);
-  return result.items.map((item) => toArticle(item, feed.name));
+  return result.items.map((item) => toArticle(item, feed));
 };
 
 const saveArticles = async (articles) => {
