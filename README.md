@@ -27,7 +27,7 @@ pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
 
 ## Status atual
 
-A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 1 (Backend)**. O que já funciona hoje:
+As **Milestones 0 (Construção)** e **1 (Backend)** foram concluídas. O próximo passo é a **Milestone 2 (Gerador de imagens)**. O que já funciona hoje:
 
 - Servidor Express com rotas separadas por arquivo, todas sob o prefixo `/api`
   (`/api/news` e `/api/carousel`)
@@ -36,6 +36,16 @@ A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 
   notícia), título, resumo, link, fonte, categoria, imagem e data de publicação
 - Leitura automática de 3 feeds RSS (TabNews, Tecnoblog e Ars Technica) com o
   `rss-parser`
+- Resumo limpo: o texto que vem do feed é tratado antes de salvar. Espaços e
+  quebras de linha sobrando são removidos, e o título repetido no fim do resumo
+  (como no Tecnoblog) é cortado. O TabNews já entrega o resumo cortado em cerca de
+  200 caracteres, e isso é mantido como veio
+- Categoria por feed: cada feed tem uma categoria fixa na lista `FEEDS` (`DEV`
+  para o TabNews e `TECH` para o Tecnoblog e a Ars Technica), em vez das tags
+  soltas do RSS, que mudam a cada notícia
+- Imagem da notícia: quando o feed traz `media:content` (Tecnoblog e Ars Technica),
+  a URL da imagem é salva em `imageUrl`. O TabNews não traz imagem, então fica
+  `null`
 - Salvamento sem repetir: cada notícia é procurada pelo `guid` e só é criada se
   ainda não existir (`findOrCreate`). Rodar a busca de novo não duplica nada
 - Rota `POST /api/news/fetch`, que lê os 3 feeds, salva as notícias novas e
@@ -44,9 +54,8 @@ A **Milestone 0 (Construção)** foi concluída. O projeto está na **Milestone 
 - Rota `GET /api/news`, que lista as notícias salvas no banco, da mais nova para a
   mais antiga, com filtro opcional por data (`from` e `to`)
 
-O que ainda **não** existe nesta versão: limpeza do resumo das notícias, categoria e
-imagem da notícia, geração de imagens (Playwright), painel web (frontend)
-e modo de IA opcional.
+O que ainda **não** existe nesta versão: geração de imagens (Playwright), painel web
+(frontend) e modo de IA opcional.
 
 ## Stack
 
@@ -124,7 +133,7 @@ ler e salvar.
 O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_news_bot/milestones), com uma issue por tarefa. Resumo:
 
 - [x] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
-- [ ] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data) e rotas `/api/news`
+- [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
 - [ ] **Milestone 2: Gerador de imagens** — template do carrossel e HTML → PNG com Playwright
 - [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
 - [ ] **Milestone 4: Melhorias** — preview dos slides, histórico, busca automática agendada, modo de IA opcional e deploy
