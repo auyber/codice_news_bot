@@ -1,9 +1,25 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const brand = require("../../config/brand");
 
 const TEMPLATES_DIR = path.join(__dirname, "../templates");
 const OUTPUT_DIR = path.join(__dirname, "../../output");
+
+const brandStyle = `<style>
+  :root {
+    --background: ${brand.colors.background};
+    --text: ${brand.colors.text};
+    --accent: ${brand.colors.accent};
+    --muted: ${brand.colors.muted};
+    --footer: ${brand.colors.footer};
+  }
+</style>`;
+
+const brandData = {
+  brandName: brand.name,
+  brandHandle: brand.handle,
+};
 
 const escapeHtml = (text) =>
   String(text)
@@ -16,8 +32,10 @@ const fillTemplate = (html, data) =>
 
 const generateSlide = async (templateName, data, fileName) => {
   const templatePath = path.join(TEMPLATES_DIR, `${templateName}.html`);
-  const template = fs.readFileSync(templatePath, "utf-8");
-  const html = fillTemplate(template, data);
+  const template = fs
+    .readFileSync(templatePath, "utf-8")
+    .replace("</head>", `${brandStyle}</head>`);
+  const html = fillTemplate(template, { ...brandData, ...data });
 
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const filePath = path.join(OUTPUT_DIR, fileName);
@@ -44,7 +62,7 @@ const generateCarousel = async (articles) => {
     month: "long",
   });
   const cover = {
-    title: "Tech News da Semana",
+    title: brand.coverTitle,
     subtitle: `Semana de ${today}`,
   };
   files.push(await generateSlide("cover", cover, "slide-1.png"));
@@ -55,8 +73,8 @@ const generateCarousel = async (articles) => {
   }
 
   const closing = {
-    title: "Gostou?",
-    subtitle: "Siga @codicegenesini para a próxima edição",
+    title: brand.closingTitle,
+    subtitle: brand.closingSubtitle,
   };
   const lastName = `slide-${articles.length + 2}.png`;
   files.push(await generateSlide("cover", closing, lastName));

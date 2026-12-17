@@ -12,8 +12,8 @@
         width: 1080px;
         height: 1350px;
         padding: 80px;
-        background: #0f172a;
-        color: #e2e8f0;
+        background: var(--background);
+        color: var(--text);
         font-family: Arial, sans-serif;
         display: flex;
         flex-direction: column;
@@ -21,10 +21,11 @@
         gap: 40px;
       }
       .tag {
-        color: #38bdf8;
+        color: var(--accent);
         font-size: 36px;
         font-weight: bold;
         letter-spacing: 4px;
+        text-transform: uppercase;
       }
       .title {
         font-size: 120px;
@@ -32,20 +33,20 @@
       }
       .subtitle {
         font-size: 44px;
-        color: #94a3b8;
+        color: var(--muted);
       }
       .footer {
         position: absolute;
         bottom: 80px;
         font-size: 32px;
-        color: #64748b;
+        color: var(--footer);
       }
     </style>
   </head>
   <body>
-    <div class="tag">CODICE GENESINI</div>
+    <div class="tag">{{brandName}}</div>
     <h1 class="title">{{title}}</h1>
     <p class="subtitle">{{subtitle}}</p>
-    <div class="footer">@codicegenesini</div>
+    <div class="footer">{{brandHandle}}</div>
   </body>
 </html>
