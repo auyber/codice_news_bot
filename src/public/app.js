@@ -6,12 +6,17 @@ const fromInput = document.querySelector("#from");
 const toInput = document.querySelector("#to");
 const clearButton = document.querySelector("#clear-button");
 const selectionCount = document.querySelector("#selection-count");
+const generateButton = document.querySelector("#generate-button");
+const generateStatus = document.querySelector("#generate-status");
+const slidesSection = document.querySelector("#slides");
 
 const MAX_SELECTED = 18;
 const selectedIds = new Set();
+let isGenerating = false;
 
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
+  generateButton.disabled = isGenerating || selectedIds.size === 0;
 
   const limitReached = selectedIds.size >= MAX_SELECTED;
   app.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
@@ -109,7 +114,53 @@ const fetchNewArticles = async () => {
   }
 };
 
+const showSlides = (slides) => {
+  const version = Date.now();
+  const links = slides.map((url, index) => {
+    const link = document.createElement("a");
+    link.href = `${url}?v=${version}`;
+    link.target = "_blank";
+
+    const image = document.createElement("img");
+    image.src = link.href;
+    image.alt = `Slide ${index + 1}`;
+
+    link.append(image);
+    return link;
+  });
+  slidesSection.replaceChildren(...links);
+};
+
+const generateCarousel = async () => {
+  isGenerating = true;
+  updateSelection();
+  generateStatus.textContent = "Gerando slides...";
+  slidesSection.replaceChildren();
+
+  try {
+    const response = await fetch("/api/carousel/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ articleIds: [...selectedIds] }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const { slides } = await response.json();
+
+    showSlides(slides);
+    generateStatus.textContent = `${slides.length} slides gerados.`;
+  } catch (err) {
+    console.log("Failed to generate carousel:", err);
+    generateStatus.textContent = "Não foi possível gerar o carrossel.";
+  } finally {
+    isGenerating = false;
+    updateSelection();
+  }
+};
+
 fetchButton.addEventListener("click", fetchNewArticles);
+generateButton.addEventListener("click", generateCarousel);
 
 filterForm.addEventListener("submit", (event) => {
   event.preventDefault();

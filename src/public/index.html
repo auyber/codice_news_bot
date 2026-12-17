@@ -20,8 +20,15 @@
       <button type="button" id="clear-button">Limpar</button>
     </form>
 
-    <!-- src/public/index.html -->
-    <p id="selection-count">Selecionadas: 0 de 18</p>
+    <div id="selection-bar">
+      <span id="selection-count">Selecionadas: 0 de 18</span>
+      <button id="generate-button" type="button" disabled>
+        Gerar carrossel
+      </button>
+      <span id="generate-status"></span>
+    </div>
+
+    <section id="slides"></section>
     <main id="app"></main>
     <script src="app.js"></script>
   </body>
