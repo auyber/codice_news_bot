@@ -11,14 +11,25 @@ const generateStatus = document.querySelector("#generate-status");
 const slidesSection = document.querySelector("#slides");
 const preview = document.querySelector("#preview");
 const previewImage = document.querySelector("#preview-image");
+const editor = document.querySelector("#editor");
+const editorCards = document.querySelector("#editor-cards");
+const editionInput = document.querySelector("#edit-edition");
+const periodInput = document.querySelector("#edit-period");
+const updateButton = document.querySelector("#update-button");
+const pendingWarning = document.querySelector("#pending-warning");
 
 const MAX_SELECTED = 18;
+const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
 const selectedIds = new Set();
+const articlesById = new Map();
+let carouselIds = [];
+let hasPendingChanges = false;
 let isGenerating = false;
 
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
   generateButton.disabled = isGenerating || selectedIds.size === 0;
+  updateButton.disabled = isGenerating;
 
   const limitReached = selectedIds.size >= MAX_SELECTED;
   app.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
@@ -75,6 +86,7 @@ const loadArticles = async () => {
       throw new Error(`HTTP ${response.status}`);
     }
     const articles = await response.json();
+    articles.forEach((article) => articlesById.set(article.id, article));
 
     if (articles.length === 0) {
       app.textContent = "Nenhuma notícia encontrada.";
@@ -138,7 +150,92 @@ const showSlides = (slides) => {
   slidesSection.replaceChildren(...buttons);
 };
 
-const generateCarousel = async () => {
+const setPendingChanges = (pending) => {
+  hasPendingChanges = pending;
+  pendingWarning.textContent = hasPendingChanges
+    ? "Há mudanças que ainda não estão nos slides."
+    : "";
+};
+
+const createField = (text, name, field, value) => {
+  field.name = name;
+  field.value = value ?? "";
+
+  const label = document.createElement("label");
+  label.append(text, field);
+  return label;
+};
+
+const createCategorySelect = (current) => {
+  const select = document.createElement("select");
+  const categories = new Set([...CATEGORIES, current]);
+  select.append(...[...categories].map((category) => new Option(category)));
+  return select;
+};
+
+const createEditorCard = (id, index) => {
+  const article = articlesById.get(id);
+
+  const title = document.createElement("input");
+  title.required = true;
+  const imageUrl = document.createElement("input");
+  imageUrl.type = "url";
+
+  const legend = document.createElement("legend");
+  legend.textContent = `Notícia ${index + 1}`;
+
+  const card = document.createElement("fieldset");
+  card.dataset.id = id;
+  card.append(
+    legend,
+    createField("Título", "title", title, article.title),
+    createField(
+      "Resumo",
+      "summary",
+      document.createElement("textarea"),
+      article.summary,
+    ),
+    createField(
+      "Categoria",
+      "category",
+      createCategorySelect(article.category),
+      article.category,
+    ),
+    createField(
+      "Fonte",
+      "source",
+      document.createElement("input"),
+      article.source,
+    ),
+    createField("URL da imagem", "imageUrl", imageUrl, article.imageUrl),
+  );
+  return card;
+};
+
+const showEditor = () => {
+  editorCards.replaceChildren(...carouselIds.map(createEditorCard));
+  editor.hidden = false;
+  setPendingChanges(false);
+};
+
+const readCover = () => ({
+  edition: editionInput.value.trim(),
+  period: periodInput.value.trim(),
+});
+
+const readEdits = () => {
+  const cards = [...editorCards.querySelectorAll("fieldset")];
+  return Object.fromEntries(
+    cards.map((card) => {
+      const fields = [...card.querySelectorAll("input, textarea, select")];
+      const values = fields.map((field) => [field.name, field.value.trim()]);
+      return [card.dataset.id, Object.fromEntries(values)];
+    }),
+  );
+};
+
+// Returns true when the slides were generated
+const requestSlides = async (body) => {
   isGenerating = true;
   updateSelection();
   generateStatus.textContent = "Gerando slides...";
@@ -148,7 +245,7 @@ const generateCarousel = async () => {
     const response = await fetch("/api/carousel/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ articleIds: [...selectedIds] }),
+      body: JSON.stringify(body),
     });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -157,18 +254,47 @@ const generateCarousel = async () => {
 
     showSlides(slides);
     generateStatus.textContent = `${slides.length} slides gerados.`;
+    return true;
   } catch (err) {
     console.log("Failed to generate carousel:", err);
     generateStatus.textContent = "Não foi possível gerar o carrossel.";
+    return false;
   } finally {
     isGenerating = false;
     updateSelection();
   }
 };
 
+// Starts over with the selected articles as they are in the database
+const generateCarousel = async () => {
+  const articleIds = [...selectedIds];
+  editor.hidden = true;
+
+  if (await requestSlides({ articleIds, cover: readCover() })) {
+    carouselIds = articleIds;
+    showEditor();
+  }
+};
+
+const updateCarousel = async (event) => {
+  event.preventDefault();
+  const body = {
+    articleIds: carouselIds,
+    edits: readEdits(),
+    cover: readCover(),
+  };
+  setPendingChanges(false);
+
+  if (!(await requestSlides(body))) {
+    setPendingChanges(true);
+  }
+};
+
 fetchButton.addEventListener("click", fetchNewArticles);
 generateButton.addEventListener("click", generateCarousel);
 preview.addEventListener("click", () => preview.close());
+editor.addEventListener("input", () => setPendingChanges(true));
+editor.addEventListener("submit", updateCarousel);
 
 filterForm.addEventListener("submit", (event) => {
   event.preventDefault();

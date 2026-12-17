@@ -76,12 +76,15 @@ const readLogo = () => {
 
 const padNumber = (number) => String(number).padStart(2, "0");
 
-const generateCarousel = async (articles) => {
+const generateCarousel = async (articles, coverEdits = {}) => {
   const files = [];
 
+  // Empty fields fall back to the automatic values
+  const edition = String(coverEdits.edition || brand.edition).replace("#", "");
+
   const cover = {
-    week: getWeekRange(),
-    edition: padNumber(brand.edition),
+    week: coverEdits.period || getWeekRange(),
+    edition: padNumber(edition),
     subtitle:
       articles.length === 1
         ? "A notícia de tecnologia que importou nesta semana."

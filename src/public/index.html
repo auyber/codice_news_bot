@@ -29,6 +29,23 @@
     </div>
 
     <section id="slides"></section>
+    <form id="editor" hidden>
+      <h2>Revisar os textos</h2>
+      <fieldset>
+        <legend>Capa</legend>
+        <label>
+          Edição
+          <input id="edit-edition" maxlength="4" placeholder="automática" />
+        </label>
+        <label>
+          Período
+          <input id="edit-period" maxlength="20" placeholder="automático" />
+        </label>
+      </fieldset>
+      <div id="editor-cards"></div>
+      <button id="update-button" type="submit">Atualizar slides</button>
+      <span id="pending-warning"></span>
+    </form>
     <main id="app"></main>
     <dialog id="preview">
       <img id="preview-image" alt="" />
