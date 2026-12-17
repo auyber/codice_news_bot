@@ -24,6 +24,30 @@ ul {
   gap: 8px;
 }
 
+#slides button {
+  background: none;
+  border: none;
+  cursor: zoom-in;
+  padding: 0;
+}
+
 #slides img {
   width: 200px;
+}
+
+#preview {
+  background: none;
+  border: none;
+  cursor: zoom-out;
+  padding: 0;
+}
+
+#preview img {
+  display: block;
+  max-height: 90vh;
+  max-width: 90vw;
+}
+
+#preview::backdrop {
+  background: rgb(0 0 0 / 80%);
 }

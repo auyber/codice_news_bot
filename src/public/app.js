@@ -9,6 +9,8 @@ const selectionCount = document.querySelector("#selection-count");
 const generateButton = document.querySelector("#generate-button");
 const generateStatus = document.querySelector("#generate-status");
 const slidesSection = document.querySelector("#slides");
+const preview = document.querySelector("#preview");
+const previewImage = document.querySelector("#preview-image");
 
 const MAX_SELECTED = 18;
 const selectedIds = new Set();
@@ -114,21 +116,26 @@ const fetchNewArticles = async () => {
   }
 };
 
+const openPreview = (image) => {
+  previewImage.src = image.src;
+  previewImage.alt = image.alt;
+  preview.showModal();
+};
+
 const showSlides = (slides) => {
   const version = Date.now();
-  const links = slides.map((url, index) => {
-    const link = document.createElement("a");
-    link.href = `${url}?v=${version}`;
-    link.target = "_blank";
-
+  const buttons = slides.map((url, index) => {
     const image = document.createElement("img");
-    image.src = link.href;
+    image.src = `${url}?v=${version}`;
     image.alt = `Slide ${index + 1}`;
 
-    link.append(image);
-    return link;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.append(image);
+    button.addEventListener("click", () => openPreview(image));
+    return button;
   });
-  slidesSection.replaceChildren(...links);
+  slidesSection.replaceChildren(...buttons);
 };
 
 const generateCarousel = async () => {
@@ -161,6 +168,7 @@ const generateCarousel = async () => {
 
 fetchButton.addEventListener("click", fetchNewArticles);
 generateButton.addEventListener("click", generateCarousel);
+preview.addEventListener("click", () => preview.close());
 
 filterForm.addEventListener("submit", (event) => {
   event.preventDefault();
