@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        width: 1080px;
+        height: 1350px;
+        padding: 80px;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .category {
+        color: #38bdf8;
+        font-size: 36px;
+        font-weight: bold;
+        letter-spacing: 4px;
+      }
+      .title {
+        font-size: 72px;
+        line-height: 1.15;
+        margin-bottom: 40px;
+      }
+      .summary {
+        font-size: 40px;
+        line-height: 1.4;
+        color: #94a3b8;
+      }
+      .footer {
+        font-size: 32px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="category">{{category}}</div>
+    <div>
+      <h1 class="title">{{title}}</h1>
+      <p class="summary">{{summary}}</p>
+    </div>
+    <div class="footer">{{source}} · @codicegenesini</div>
+  </body>
+</html>
