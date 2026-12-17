@@ -1,9 +1,12 @@
+const fs = require("fs");
 const path = require("path");
+const archiver = require("archiver");
 const Article = require("../models/Article");
 const { generateCarousel } = require("../services/slideRenderer");
 
 // Instagram carousels take up to 20 slides: cover + news + closing
 const MAX_ARTICLES = 18;
+const OUTPUT_DIR = path.join(__dirname, "../../output");
 
 const EDITABLE_FIELDS = ["title", "summary", "category", "source", "imageUrl"];
 
@@ -63,4 +66,36 @@ const generate = async (req, res) => {
   }
 };
 
-module.exports = { generate };
+// The output folder can keep old slides, so only the last generated ones are zipped
+const download = (req, res) => {
+  const total = Number(req.query.total);
+
+  // cover + news + closing
+  if (!Number.isInteger(total) || total < 3 || total > MAX_ARTICLES + 2) {
+    return res.status(400).json({ error: "Invalid number of slides." });
+  }
+
+  const files = Array.from({ length: total }, (_, index) =>
+    path.join(OUTPUT_DIR, `slide-${index + 1}.png`),
+  );
+
+  if (!files.every((file) => fs.existsSync(file))) {
+    return res.status(404).json({ error: "Slides not found." });
+  }
+
+  // "sv-SE" writes the date as YYYY-MM-DD
+  const date = new Date().toLocaleDateString("sv-SE");
+  res.attachment(`carrossel-${date}.zip`);
+
+  const archive = archiver("zip");
+  archive.on("error", () => res.destroy());
+  archive.pipe(res);
+  files.forEach((file, index) => {
+    // two digits keep slide 10 after slide 9
+    const number = String(index + 1).padStart(2, "0");
+    archive.file(file, { name: `slide-${number}.png` });
+  });
+  archive.finalize();
+};
+
+module.exports = { generate, download };

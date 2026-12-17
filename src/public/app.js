@@ -8,6 +8,7 @@ const clearButton = document.querySelector("#clear-button");
 const selectionCount = document.querySelector("#selection-count");
 const generateButton = document.querySelector("#generate-button");
 const generateStatus = document.querySelector("#generate-status");
+const downloadButton = document.querySelector("#download-button");
 const slidesSection = document.querySelector("#slides");
 const preview = document.querySelector("#preview");
 const previewImage = document.querySelector("#preview-image");
@@ -23,13 +24,21 @@ const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
 const selectedIds = new Set();
 const articlesById = new Map();
 let carouselIds = [];
+let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
+
+// Blocked while the slides don't show what is written in the fields
+const updateDownloadButton = () => {
+  downloadButton.disabled =
+    isGenerating || hasPendingChanges || slideCount === 0;
+};
 
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
   generateButton.disabled = isGenerating || selectedIds.size === 0;
   updateButton.disabled = isGenerating;
+  updateDownloadButton();
 
   const limitReached = selectedIds.size >= MAX_SELECTED;
   app.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
@@ -155,6 +164,7 @@ const setPendingChanges = (pending) => {
   pendingWarning.textContent = hasPendingChanges
     ? "Há mudanças que ainda não estão nos slides."
     : "";
+  updateDownloadButton();
 };
 
 const createField = (text, name, field, value) => {
@@ -237,6 +247,7 @@ const readEdits = () => {
 // Returns true when the slides were generated
 const requestSlides = async (body) => {
   isGenerating = true;
+  slideCount = 0;
   updateSelection();
   generateStatus.textContent = "Gerando slides...";
   slidesSection.replaceChildren();
@@ -253,6 +264,7 @@ const requestSlides = async (body) => {
     const { slides } = await response.json();
 
     showSlides(slides);
+    slideCount = slides.length;
     generateStatus.textContent = `${slides.length} slides gerados.`;
     return true;
   } catch (err) {
@@ -290,8 +302,13 @@ const updateCarousel = async (event) => {
   }
 };
 
+const downloadSlides = () => {
+  window.location.href = `/api/carousel/download?total=${slideCount}`;
+};
+
 fetchButton.addEventListener("click", fetchNewArticles);
 generateButton.addEventListener("click", generateCarousel);
+downloadButton.addEventListener("click", downloadSlides);
 preview.addEventListener("click", () => preview.close());
 editor.addEventListener("input", () => setPendingChanges(true));
 editor.addEventListener("submit", updateCarousel);
