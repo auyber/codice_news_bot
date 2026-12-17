@@ -5,12 +5,40 @@ const filterForm = document.querySelector("#filter-form");
 const fromInput = document.querySelector("#from");
 const toInput = document.querySelector("#to");
 const clearButton = document.querySelector("#clear-button");
+const selectionCount = document.querySelector("#selection-count");
+
+const MAX_SELECTED = 4;
+const selectedIds = new Set();
+
+const updateSelection = () => {
+  selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
+
+  const limitReached = selectedIds.size >= MAX_SELECTED;
+  app.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+    checkbox.disabled = limitReached && !checkbox.checked;
+  });
+};
 
 const createArticleItem = (article) => {
   const item = document.createElement("li");
 
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = selectedIds.has(article.id);
+  checkbox.addEventListener("change", () => {
+    if (checkbox.checked) {
+      selectedIds.add(article.id);
+    } else {
+      selectedIds.delete(article.id);
+    }
+    updateSelection();
+  });
+
+  const label = document.createElement("label");
+  label.append(checkbox, ` ${article.title}`);
+
   const title = document.createElement("h2");
-  title.textContent = article.title;
+  title.append(label);
 
   const info = document.createElement("p");
   const date = new Date(article.publishedAt).toLocaleDateString("pt-BR");
@@ -49,6 +77,7 @@ const loadArticles = async () => {
     const list = document.createElement("ul");
     list.append(...articles.map(createArticleItem));
     app.replaceChildren(list);
+    updateSelection();
   } catch (err) {
     console.log("Failed to load articles:", err);
     app.textContent = "Não foi possível carregar as notícias.";
