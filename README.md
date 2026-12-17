@@ -27,7 +27,7 @@ pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
 
 ## Status atual
 
-As **Milestones 0 (Construção)** e **1 (Backend)** foram concluídas. O próximo passo é a **Milestone 2 (Gerador de imagens)**. O que já funciona hoje:
+As **Milestones 0 (Construção)**, **1 (Backend)** e **2 (Gerador de imagens)** foram concluídas. O próximo passo é a **Milestone 3 (Painel)**. O que já funciona hoje:
 
 - Servidor Express com rotas separadas por arquivo, todas sob o prefixo `/api`
   (`/api/news` e `/api/carousel`)
@@ -53,16 +53,32 @@ As **Milestones 0 (Construção)** e **1 (Backend)** foram concluídas. O próxi
   outros continuam sendo buscados
 - Rota `GET /api/news`, que lista as notícias salvas no banco, da mais nova para a
   mais antiga, com filtro opcional por data (`from` e `to`)
+- Templates HTML/CSS dos slides: um para a capa e o fechamento (`cover.html`) e
+  outro para cada notícia (`news.html`), com campos `{{...}}` preenchidos com os
+  dados. O texto das notícias é escapado, então símbolos como `<` e `&` não
+  quebram o slide
+- Geração de imagem com o Playwright: o HTML preenchido é aberto em um navegador
+  (Chromium) sem janela e vira um PNG de 1080x1350, o tamanho do carrossel do
+  Instagram
+- Carrossel completo: capa, 4 notícias e fechamento, 6 PNGs salvos na pasta
+  `output/` (que não vai para o Git)
+- Rota `POST /api/carousel/generate`, que recebe os ids de 4 notícias, gera os 6
+  slides e responde com o endereço de cada imagem. As imagens são servidas em
+  `/output`
+- Configuração da marca em `config/brand.js`: nome, @, textos da capa e do
+  fechamento e as cores dos slides. Para usar outra identidade, basta editar
+  esse arquivo
 
-O que ainda **não** existe nesta versão: geração de imagens (Playwright), painel web
-(frontend) e modo de IA opcional.
+O que ainda **não** existe nesta versão: painel web (frontend), download do ZIP
+com os slides e modo de IA opcional.
 
 ## Stack
 
 - **Node.js + Express** — servidor/API
 - **Sequelize + SQLite** — banco de dados
 - **rss-parser** — leitura dos feeds RSS
-- _(planejado)_ **Playwright** — renderizar HTML → PNG pros slides
+- **Playwright** — renderizar HTML → PNG pros slides
+- **HTML/CSS** — templates dos slides
 - _(planejado)_ **HTML/CSS/JS puro** — painel web
 
 ## Como rodar
@@ -73,22 +89,30 @@ Pré-requisito: Node.js 24 (definido no `.nvmrc`; com nvm, rode `nvm install`).
 # 1. instalar dependências
 npm install
 
-# 2. iniciar o servidor
+# 2. baixar o navegador que o Playwright usa para gerar as imagens
+npx playwright install chromium
+
+# 3. iniciar o servidor
 npm run dev
 ```
 
 O servidor sobe em `http://localhost:3000`.
 
+No Linux (incluindo o WSL), o navegador pode precisar de bibliotecas do sistema. Se
+a geração de imagem falhar com o erro `error while loading shared libraries`, rode
+`npx playwright install-deps chromium` (pede a senha do `sudo`).
+
 **No ar:** ainda não publicado. O deploy está previsto para a Milestone 4.
 
 ## Endpoints disponíveis hoje
 
-| Método | Rota              | O que faz                                                                                                                       |
-| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`               | Teste rápido: responde "Hello World!"                                                                                           |
-| `GET`  | `/api/news`       | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD` |
-| `POST` | `/api/news/fetch` | Lê os feeds RSS e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                  |
-| `GET`  | `/api/carousel`   | Rota reservada para o carrossel; por enquanto só confirma que está funcionando                                                  |
+| Método | Rota                     | O que faz                                                                                                                                                                                          |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                      | Teste rápido: responde "Hello World!"                                                                                                                                                              |
+| `GET`  | `/api/news`              | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`                                                                    |
+| `POST` | `/api/news/fetch`        | Lê os feeds RSS e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                                                                                     |
+| `POST` | `/api/carousel/generate` | Recebe `{ "articleIds": [id, id, id, id] }` (exatamente 4 ids), gera os 6 slides e responde `{ "slides": ["/output/slide-1.png", ...] }`. `400` se não forem 4 ids e `404` se algum id não existir |
+| `GET`  | `/output/slide-N.png`    | Entrega a imagem de um slide já gerado (de `slide-1.png` a `slide-6.png`)                                                                                                                          |
 
 ### Exemplo de uso
 
@@ -112,21 +136,50 @@ inclui o dia inteiro. Uma data inválida responde `400`.
 Rodar o `POST` de novo logo em seguida responde `{"created":0,"failed":[]}`: as notícias já
 estão no banco e não são duplicadas.
 
+Para gerar um carrossel, escolha 4 ids de notícias (aparecem no `GET /api/news`):
+
+```bash
+curl -X POST http://localhost:3000/api/carousel/generate \
+  -H "Content-Type: application/json" \
+  -d '{"articleIds":[31,1,2,81]}'
+# resposta: {"slides":["/output/slide-1.png", ... ,"/output/slide-6.png"]}
+```
+
+A capa é o `slide-1`, as 4 notícias seguem na ordem em que os ids foram enviados e
+o fechamento é o último. Para ver um slide, abra
+`http://localhost:3000/output/slide-1.png` no navegador. Gerar de novo substitui os
+arquivos anteriores.
+
+## Personalizando a marca
+
+Tudo que é da marca fica em `config/brand.js`:
+
+| Campo                                    | O que muda                               |
+| ---------------------------------------- | ---------------------------------------- |
+| `name` e `handle`                        | Nome e @ que aparecem nos slides         |
+| `coverTitle`                             | Título da capa                           |
+| `closingTitle` e `closingSubtitle`       | Textos do slide de fechamento            |
+| `colors` (fundo, texto, destaque e mais) | Cores dos slides, usadas pelos templates |
+
 ## Estrutura do projeto
 
 ```
-index.js                      # cria o servidor e monta as rotas
+index.js                         # cria o servidor e monta as rotas
+config/brand.js                  # nome, @, textos e cores da marca
 src/
-  database.js                 # conexão com o SQLite (Sequelize)
-  models/Article.js           # tabela articles
-  routes/                     # endereços da API (news, carousel)
-  controllers/newsController.js  # o que cada rota faz
-  services/newsFetcher.js     # lê os feeds RSS e salva as notícias
+  database.js                    # conexão com o SQLite (Sequelize)
+  models/Article.js              # tabela articles
+  routes/                        # endereços da API (news, carousel)
+  controllers/                   # o que cada rota faz (news e carousel)
+  services/newsFetcher.js        # lê os feeds RSS e salva as notícias
+  services/slideRenderer.js      # preenche os templates e gera os PNGs
+  templates/                     # HTML/CSS dos slides (cover e news)
+output/                          # PNGs gerados (fora do Git)
 ```
 
 O caminho de um pedido é: **rota → controller → service/model**. A rota só liga o
 endereço à função, o controller responde ao pedido e o service faz o trabalho de
-ler e salvar.
+ler, salvar e gerar as imagens.
 
 ## Roadmap
 
@@ -134,7 +187,7 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 
 - [x] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
 - [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
-- [ ] **Milestone 2: Gerador de imagens** — template do carrossel e HTML → PNG com Playwright
+- [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
 - [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
 - [ ] **Milestone 4: Melhorias** — preview dos slides, histórico, busca automática agendada, modo de IA opcional e deploy
 
