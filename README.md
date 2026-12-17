@@ -3,83 +3,75 @@
 > 🚧 **Em desenvolvimento** — projeto de estudo (Node.js/Express/Sequelize), construído aos poucos.
 
 Ferramenta pra gerar carrosséis de notícias de tecnologia prontos pro Instagram:
-busca notícias em feeds RSS, permite filtrar por data, você escolhe 4, e ela gera
-os 6 slides em PNG prontos pra postar.
+busca notícias em feeds RSS, permite filtrar por data, você escolhe de 1 a 18 e
+ela gera os slides em PNG (capa, notícias e fechamento) no template
+**Tech News da Semana**. Dá pra revisar os textos, atualizar as imagens e baixar
+tudo em ZIP.
 
-Não é uma ferramenta amarrada a um perfil específico — é genérica, pra qualquer
-pessoa usar e personalizar com a própria marca (nome, @, cor, logo).
+Não é uma ferramenta amarrada a um perfil específico: o template é o padrão pra
+todos, e o nome, o @, o logo e a cor de destaque ficam em um arquivo de
+configuração. O padrão vem com a marca
+[Codice Genesini](https://instagram.com/codicegenesini) (minha marca) como
+exemplo.
 
-> Já existe uma versão funcional rodando localmente, com a paleta e identidade
-> visual do [Codice Genesini](https://instagram.com/codicegenesini) (minha marca)
-> aplicadas como exemplo padrão — mas trocar pra outra identidade é só editar um
-> arquivo de configuração. Esse repositório é a versão "de aprendizado", construída
-> peça por peça, mirando a mesma arquitetura da versão final. Pretendo incluir o
-> projeto no meu portfólio quando estiver pronto.
+## O fluxo
 
-## A ideia (visão completa do projeto)
-
-1. O backend busca notícias de tecnologia em feeds RSS automaticamente
-2. É possível buscar/filtrar as notícias por data
-3. Um painel web lista o que foi encontrado
-4. Você seleciona 4 notícias
-5. O sistema gera 6 slides em PNG prontos pro carrossel (capa + 4 notícias + fechamento)
-6. Você baixa o ZIP e posta manualmente no Instagram
+1. O backend busca notícias de tecnologia em feeds RSS
+2. O painel web lista o que foi encontrado, com filtro por data
+3. Você seleciona de 1 a 18 notícias
+4. O sistema gera os slides: capa, uma lâmina por notícia e fechamento
+5. Você amplia a prévia, ajusta os textos e atualiza os slides
+6. Baixa o ZIP e posta manualmente no Instagram
 
 ## Status atual
 
-As **Milestones 0 (Construção)**, **1 (Backend)** e **2 (Gerador de imagens)** foram concluídas. O próximo passo é a **Milestone 3 (Painel)**. O que já funciona hoje:
+As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)** e
+**3 (Painel)** foram concluídas. O que já funciona hoje:
 
-- Servidor Express com rotas separadas por arquivo, todas sob o prefixo `/api`
-  (`/api/news` e `/api/carousel`)
-- Banco SQLite com Sequelize; a tabela `articles` é criada ao subir o servidor
-- Modelo `Article` pensado para os feeds RSS: `guid` único (para não repetir
-  notícia), título, resumo, link, fonte, categoria, imagem e data de publicação
-- Leitura automática de 3 feeds RSS (TabNews, Tecnoblog e Ars Technica) com o
-  `rss-parser`
-- Resumo limpo: o texto que vem do feed é tratado antes de salvar. Espaços e
-  quebras de linha sobrando são removidos, e o título repetido no fim do resumo
-  (como no Tecnoblog) é cortado. O TabNews já entrega o resumo cortado em cerca de
-  200 caracteres, e isso é mantido como veio
-- Categoria por feed: cada feed tem uma categoria fixa na lista `FEEDS` (`DEV`
-  para o TabNews e `TECH` para o Tecnoblog e a Ars Technica), em vez das tags
-  soltas do RSS, que mudam a cada notícia
-- Imagem da notícia: quando o feed traz `media:content` (Tecnoblog e Ars Technica),
-  a URL da imagem é salva em `imageUrl`. O TabNews não traz imagem, então fica
-  `null`
-- Salvamento sem repetir: cada notícia é procurada pelo `guid` e só é criada se
-  ainda não existir (`findOrCreate`). Rodar a busca de novo não duplica nada
-- Rota `POST /api/news/fetch`, que lê os 3 feeds, salva as notícias novas e
-  responde com quantas entraram e quais feeds falharam. Se um feed falhar, os
-  outros continuam sendo buscados
-- Rota `GET /api/news`, que lista as notícias salvas no banco, da mais nova para a
-  mais antiga, com filtro opcional por data (`from` e `to`)
-- Templates HTML/CSS dos slides: um para a capa e o fechamento (`cover.html`) e
-  outro para cada notícia (`news.html`), com campos `{{...}}` preenchidos com os
-  dados. O texto das notícias é escapado, então símbolos como `<` e `&` não
+### Notícias
+
+- Leitura de 3 feeds RSS (TabNews, Tecnoblog e Ars Technica) com o `rss-parser`
+- Resumo limpo: espaços e quebras de linha sobrando são removidos, e o título
+  repetido no fim do resumo (como no Tecnoblog) é cortado
+- Categoria fixa por feed (`DEV` para o TabNews e `TECH` para o Tecnoblog e a Ars
+  Technica)
+- Imagem da notícia: procurada no `enclosure`, no `media:content`, no
+  `media:thumbnail` e, por último, na primeira imagem do texto do post, ignorando
+  logos e ícones do tema do site. Os posts do TabNews costumam não ter imagem
+- Salvamento sem repetir: cada notícia é identificada pelo `guid`. Se ela já
+  existe, só o endereço da imagem é atualizado
+
+### Painel
+
+- Botão para buscar notícias novas e filtro por data
+- Seleção de 1 a 18 notícias (o carrossel do Instagram vai até 20 slides)
+- Prévia dos slides, que amplia ao clicar
+- Revisão dos textos: edição e período da capa e, em cada notícia, título, resumo,
+  categoria, fonte e URL da imagem. As mudanças valem só para aquele carrossel, o
+  banco não é alterado
+- Download em ZIP, desativado enquanto houver mudança que não está nos slides
+
+### Slides
+
+- Templates HTML/CSS de capa, notícia e fechamento, com campos `{{...}}`
+  preenchidos com os dados. O texto é escapado, então símbolos como `<` e `&` não
   quebram o slide
-- Geração de imagem com o Playwright: o HTML preenchido é aberto em um navegador
-  (Chromium) sem janela e vira um PNG de 1080x1350, o tamanho do carrossel do
-  Instagram
-- Carrossel completo: capa, 4 notícias e fechamento, 6 PNGs salvos na pasta
-  `output/` (que não vai para o Git)
-- Rota `POST /api/carousel/generate`, que recebe os ids de 4 notícias, gera os 6
-  slides e responde com o endereço de cada imagem. As imagens são servidas em
-  `/output`
-- Configuração da marca em `config/brand.js`: nome, @, textos da capa e do
-  fechamento e as cores dos slides. Para usar outra identidade, basta editar
-  esse arquivo
+- O Playwright abre cada HTML em um Chromium sem janela e salva um PNG de
+  1080x1350 na pasta `output/` (que não vai para o Git)
+- Slide de notícia sem imagem (ou com imagem que não carrega) é gerado sem o
+  quadro da foto
 
-O que ainda **não** existe nesta versão: painel web (frontend), download do ZIP
-com os slides e modo de IA opcional.
+O que ainda **não** existe: histórico de carrosséis, busca automática agendada,
+modo de IA opcional e deploy.
 
 ## Stack
 
-- **Node.js + Express** — servidor/API
-- **Sequelize + SQLite** — banco de dados
-- **rss-parser** — leitura dos feeds RSS
-- **Playwright** — renderizar HTML → PNG pros slides
-- **HTML/CSS** — templates dos slides
-- _(planejado)_ **HTML/CSS/JS puro** — painel web
+- **Node.js + Express**: servidor e API
+- **Sequelize + SQLite**: banco de dados
+- **rss-parser**: leitura dos feeds RSS
+- **Playwright**: HTML para PNG
+- **archiver**: ZIP com os slides
+- **HTML, CSS e JavaScript puro**: painel web e templates dos slides
 
 ## Como rodar
 
@@ -96,7 +88,8 @@ npx playwright install chromium
 npm run dev
 ```
 
-O servidor sobe em `http://localhost:3000`.
+O painel abre em `http://localhost:3000`. As fontes dos slides vêm do Google
+Fonts, então é preciso estar conectado à internet.
 
 No Linux (incluindo o WSL), o navegador pode precisar de bibliotecas do sistema. Se
 a geração de imagem falhar com o erro `error while loading shared libraries`, rode
@@ -104,15 +97,27 @@ a geração de imagem falhar com o erro `error while loading shared libraries`, 
 
 **No ar:** ainda não publicado. O deploy está previsto para a Milestone 4.
 
-## Endpoints disponíveis hoje
+## Endpoints
 
-| Método | Rota                     | O que faz                                                                                                                                                                                          |
-| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                      | Teste rápido: responde "Hello World!"                                                                                                                                                              |
-| `GET`  | `/api/news`              | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`                                                                    |
-| `POST` | `/api/news/fetch`        | Lê os feeds RSS e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                                                                                     |
-| `POST` | `/api/carousel/generate` | Recebe `{ "articleIds": [id, id, id, id] }` (exatamente 4 ids), gera os 6 slides e responde `{ "slides": ["/output/slide-1.png", ...] }`. `400` se não forem 4 ids e `404` se algum id não existir |
-| `GET`  | `/output/slide-N.png`    | Entrega a imagem de um slide já gerado (de `slide-1.png` a `slide-6.png`)                                                                                                                          |
+| Método | Rota                             | O que faz                                                                                                                       |
+| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                              | Abre o painel web                                                                                                               |
+| `GET`  | `/api/news`                      | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD` |
+| `POST` | `/api/news/fetch`                | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                      |
+| `POST` | `/api/carousel/generate`         | Gera os slides das notícias enviadas e responde `{ "slides": ["/output/slide-1.png", ...] }`                                    |
+| `GET`  | `/api/carousel/download?total=N` | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                 |
+| `GET`  | `/output/slide-N.png`            | Entrega a imagem de um slide já gerado                                                                                          |
+
+O corpo do `POST /api/carousel/generate`:
+
+| Campo        | O que é                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| `articleIds` | Obrigatório. De 1 a 18 ids, na ordem em que aparecem no carrossel                                  |
+| `edits`      | Opcional. Textos alterados por id: `title`, `summary`, `category`, `source` e `imageUrl`           |
+| `cover`      | Opcional. `edition` e `period` da capa. Vazios, usam a edição do `brand.js` e a semana (seg a sex) |
+
+Ele responde `400` para quantidade de ids inválida, título vazio ou endereço de
+imagem que não começa com `http`, e `404` se algum id não existir.
 
 ### Exemplo de uso
 
@@ -121,51 +126,39 @@ Com o servidor rodando, em outro terminal:
 ```bash
 # buscar e salvar as notícias novas dos feeds
 curl -X POST http://localhost:3000/api/news/fetch
-# resposta: {"created":94,"failed":[]}
 
-# listar o que está salvo
-curl http://localhost:3000/api/news
-
-# listar só as notícias publicadas em um período (datas em UTC)
+# listar as notícias de um período (datas em UTC)
 curl "http://localhost:3000/api/news?from=2026-12-10&to=2026-12-15"
-```
 
-Os dois parâmetros de data são opcionais e podem ser usados sozinhos. O `to`
-inclui o dia inteiro. Uma data inválida responde `400`.
-
-Rodar o `POST` de novo logo em seguida responde `{"created":0,"failed":[]}`: as notícias já
-estão no banco e não são duplicadas.
-
-Para gerar um carrossel, escolha 4 ids de notícias (aparecem no `GET /api/news`):
-
-```bash
+# gerar um carrossel com 3 notícias (5 slides)
 curl -X POST http://localhost:3000/api/carousel/generate \
   -H "Content-Type: application/json" \
-  -d '{"articleIds":[31,1,2,81]}'
-# resposta: {"slides":["/output/slide-1.png", ... ,"/output/slide-6.png"]}
+  -d '{"articleIds":[31,1,2]}'
+
+# baixar os 5 slides
+curl -o carrossel.zip "http://localhost:3000/api/carousel/download?total=5"
 ```
 
-A capa é o `slide-1`, as 4 notícias seguem na ordem em que os ids foram enviados e
-o fechamento é o último. Para ver um slide, abra
-`http://localhost:3000/output/slide-1.png` no navegador. Gerar de novo substitui os
-arquivos anteriores.
+Gerar de novo substitui os arquivos anteriores.
 
 ## Personalizando a marca
 
 Tudo que é da marca fica em `config/brand.js`:
 
-| Campo                                    | O que muda                               |
-| ---------------------------------------- | ---------------------------------------- |
-| `name` e `handle`                        | Nome e @ que aparecem nos slides         |
-| `coverTitle`                             | Título da capa                           |
-| `closingTitle` e `closingSubtitle`       | Textos do slide de fechamento            |
-| `colors` (fundo, texto, destaque e mais) | Cores dos slides, usadas pelos templates |
+| Campo         | O que muda                                                  |
+| ------------- | ----------------------------------------------------------- |
+| `name`        | Nome no slide de fechamento                                 |
+| `handle`      | @ que aparece nos slides                                    |
+| `edition`     | Número da edição na capa (também dá pra mudar no painel)    |
+| `logo`        | Opcional: caminho de uma imagem a partir da raiz do projeto |
+| `accentColor` | Cor de destaque                                             |
+| `closingText` | Texto do slide de fechamento                                |
 
 ## Estrutura do projeto
 
 ```
 index.js                         # cria o servidor e monta as rotas
-config/brand.js                  # nome, @, textos e cores da marca
+config/brand.js                  # nome, @, edição, logo, cor e texto final
 src/
   database.js                    # conexão com o SQLite (Sequelize)
   models/Article.js              # tabela articles
@@ -173,7 +166,8 @@ src/
   controllers/                   # o que cada rota faz (news e carousel)
   services/newsFetcher.js        # lê os feeds RSS e salva as notícias
   services/slideRenderer.js      # preenche os templates e gera os PNGs
-  templates/                     # HTML/CSS dos slides (cover e news)
+  templates/                     # HTML/CSS dos slides (cover, news e closing)
+  public/                        # painel web (HTML, CSS e JavaScript)
 output/                          # PNGs gerados (fora do Git)
 ```
 
@@ -188,20 +182,17 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [x] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
 - [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
 - [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
-- [ ] **Milestone 3: Painel** — listar as notícias, escolher 4 e gerar o carrossel
-- [ ] **Milestone 4: Melhorias** — preview dos slides, histórico, busca automática agendada, modo de IA opcional e deploy
+- [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
+- [ ] **Milestone 4: Melhorias** — histórico, busca automática agendada, modo de IA opcional e deploy
 
 ## Uso de IA neste projeto
 
-Este é um projeto de aprendizado, e o uso de IA é aberto:
+Este é um projeto de aprendizado, e foi utilizada IA (Claude, da Anthropic) para:
 
-- O código foi **escrito à mão pelo autor**, assim como os commits e as mudanças
-  no GitHub.
-- O **Claude (Anthropic)** foi usado como mentor e revisor: explicou conceitos
-  passo a passo, ajudou a organizar milestones e issues, revisou o andamento e
-  **escreveu e atualizou a documentação deste README**.
-- Também foram criadas aulas em vídeo explicando o código, a partir do próprio
-  projeto, para reforçar o aprendizado.
+- Revisar o código, organizar milestones e issues, revisar o andamento e escrever
+  e atualizar a documentação deste README.
+- Criar aulas em vídeo explicando o código, a partir do próprio projeto, para
+  reforçar o aprendizado.
 
 ---
 
