@@ -2,14 +2,21 @@ const path = require("path");
 const Article = require("../models/Article");
 const { generateCarousel } = require("../services/slideRenderer");
 
+// Instagram carousels take up to 20 slides: cover + news + closing
+const MAX_ARTICLES = 18;
+
 const generate = async (req, res) => {
   try {
     const { articleIds } = req.body;
 
-    if (!Array.isArray(articleIds) || articleIds.length !== 4) {
-      return res
-        .status(400)
-        .json({ error: "Send exactly 4 article ids in articleIds." });
+    if (
+      !Array.isArray(articleIds) ||
+      articleIds.length === 0 ||
+      articleIds.length > MAX_ARTICLES
+    ) {
+      return res.status(400).json({
+        error: `Send between 1 and ${MAX_ARTICLES} article ids in articleIds.`,
+      });
     }
 
     const found = await Article.findAll({
@@ -17,7 +24,7 @@ const generate = async (req, res) => {
       raw: true,
     });
 
-    if (found.length !== 4) {
+    if (found.length !== articleIds.length) {
       return res.status(404).json({ error: "Some articles were not found." });
     }
 

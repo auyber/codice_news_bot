@@ -7,7 +7,7 @@ const toInput = document.querySelector("#to");
 const clearButton = document.querySelector("#clear-button");
 const selectionCount = document.querySelector("#selection-count");
 
-const MAX_SELECTED = 4;
+const MAX_SELECTED = 18;
 const selectedIds = new Set();
 
 const updateSelection = () => {
