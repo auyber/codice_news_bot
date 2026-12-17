@@ -3,16 +3,13 @@ const path = require("path");
 const { chromium } = require("playwright");
 const brand = require("../../config/brand");
 
+const ROOT_DIR = path.join(__dirname, "../..");
 const TEMPLATES_DIR = path.join(__dirname, "../templates");
-const OUTPUT_DIR = path.join(__dirname, "../../output");
+const OUTPUT_DIR = path.join(ROOT_DIR, "output");
 
 const brandStyle = `<style>
   :root {
-    --background: ${brand.colors.background};
-    --text: ${brand.colors.text};
-    --accent: ${brand.colors.accent};
-    --muted: ${brand.colors.muted};
-    --footer: ${brand.colors.footer};
+    --accent: ${brand.accentColor};
   }
 </style>`;
 
@@ -25,7 +22,8 @@ const escapeHtml = (text) =>
   String(text)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 const fillTemplate = (html, data) =>
   html.replace(/\{\{(\w+)\}\}/g, (match, key) => escapeHtml(data[key] ?? ""));
@@ -45,7 +43,8 @@ const generateSlide = async (templateName, data, fileName) => {
     const page = await browser.newPage({
       viewport: { width: 1080, height: 1350 },
     });
-    await page.setContent(html);
+    await page.setContent(html, { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: filePath });
   } finally {
     await browser.close();
@@ -54,30 +53,58 @@ const generateSlide = async (templateName, data, fileName) => {
   return filePath;
 };
 
+const formatDay = (date) =>
+  date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+// Monday to Friday of the current week
+const getWeekRange = () => {
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const friday = new Date(monday);
+  friday.setDate(monday.getDate() + 4);
+  return `${formatDay(monday)} — ${formatDay(friday)}`;
+};
+
+const readLogo = () => {
+  if (!brand.logo) {
+    return "";
+  }
+  const file = fs.readFileSync(path.join(ROOT_DIR, brand.logo));
+  return `data:image/png;base64,${file.toString("base64")}`;
+};
+
+const padNumber = (number) => String(number).padStart(2, "0");
+
 const generateCarousel = async (articles) => {
   const files = [];
 
-  const today = new Date().toLocaleDateString("pt-BR", {
-    day: "numeric",
-    month: "long",
-  });
   const cover = {
-    title: brand.coverTitle,
-    subtitle: `Semana de ${today}`,
+    week: getWeekRange(),
+    edition: padNumber(brand.edition),
+    subtitle:
+      articles.length === 1
+        ? "A notícia de tecnologia que importou nesta semana."
+        : `As ${articles.length} notícias de tecnologia que importaram nesta semana.`,
   };
   files.push(await generateSlide("cover", cover, "slide-1.png"));
 
   for (const [index, article] of articles.entries()) {
+    const data = {
+      ...article,
+      number: padNumber(index + 1),
+      theme: index % 4,
+    };
     const fileName = `slide-${index + 2}.png`;
-    files.push(await generateSlide("news", article, fileName));
+    files.push(await generateSlide("news", data, fileName));
   }
 
   const closing = {
-    title: brand.closingTitle,
-    subtitle: brand.closingSubtitle,
+    logo: readLogo(),
+    closingText: brand.closingText,
   };
   const lastName = `slide-${articles.length + 2}.png`;
-  files.push(await generateSlide("cover", closing, lastName));
+  files.push(await generateSlide("closing", closing, lastName));
 
   return files;
 };

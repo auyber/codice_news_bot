@@ -2,6 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Work+Sans:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <style>
       * {
         margin: 0;
@@ -9,44 +13,107 @@
         box-sizing: border-box;
       }
       body {
+        position: relative;
+        overflow: hidden;
         width: 1080px;
         height: 1350px;
-        padding: 80px;
-        background: var(--background);
-        color: var(--text);
-        font-family: Arial, sans-serif;
+        padding: 88px 88px 80px;
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 40px;
+        background: #f5f2ec;
+        color: #1b1b1a;
+        font-family: "Work Sans", sans-serif;
       }
-      .tag {
+      .circle {
+        position: absolute;
+        right: -180px;
+        top: 180px;
+        width: 620px;
+        height: 620px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 28px;
+        border-bottom: 1.5px solid #1b1b1a;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      .muted {
+        color: #6e6a63;
+      }
+      .accent {
         color: var(--accent);
-        font-size: 36px;
-        font-weight: bold;
-        letter-spacing: 4px;
-        text-transform: uppercase;
       }
       .title {
-        font-size: 120px;
-        line-height: 1.05;
+        margin-top: auto;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 196px;
+        font-weight: 700;
+        line-height: 0.86;
+        letter-spacing: -0.05em;
+      }
+      .intro {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 40px;
+        margin-top: 64px;
       }
       .subtitle {
-        font-size: 44px;
-        color: var(--muted);
+        max-width: 520px;
+        font-size: 28px;
+        line-height: 1.45;
+      }
+      .edition {
+        text-align: right;
+        font-family: "Space Grotesk", sans-serif;
+      }
+      .edition-label {
+        font-size: 20px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      .edition-number {
+        font-size: 96px;
+        font-weight: 600;
+        line-height: 0.9;
+        letter-spacing: -0.04em;
       }
       .footer {
-        position: absolute;
-        bottom: 80px;
-        font-size: 32px;
-        color: var(--footer);
+        display: flex;
+        justify-content: space-between;
+        margin-top: 56px;
+        padding-top: 28px;
+        border-top: 1px solid #d9d4ca;
+        font-size: 24px;
+        font-weight: 500;
       }
     </style>
   </head>
   <body>
-    <div class="tag">{{brandName}}</div>
-    <h1 class="title">{{title}}</h1>
-    <p class="subtitle">{{subtitle}}</p>
-    <div class="footer">{{brandHandle}}</div>
+    <div class="circle"></div>
+    <div class="header">
+      <span>// EDIÇÃO SEMANAL</span>
+      <span class="muted">{{week}}</span>
+    </div>
+    <h1 class="title">
+      TECH<br /><span class="accent">NEWS</span><br />DA<br />SEMANA
+    </h1>
+    <div class="intro">
+      <p class="subtitle muted">{{subtitle}}</p>
+      <div class="edition">
+        <div class="edition-label muted">EDIÇÃO</div>
+        <div class="edition-number">#{{edition}}</div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>{{brandHandle}}</span>
+      <span class="accent">arraste →</span>
+    </div>
   </body>
 </html>

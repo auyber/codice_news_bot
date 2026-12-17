@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Work+Sans:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        position: relative;
+        overflow: hidden;
+        width: 1080px;
+        height: 1350px;
+        padding: 88px 88px 80px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background: #f5f2ec;
+        color: #1b1b1a;
+        font-family: "Work Sans", sans-serif;
+      }
+      .circle {
+        position: absolute;
+        left: -180px;
+        bottom: -260px;
+        width: 620px;
+        height: 620px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+      }
+      .header {
+        align-self: stretch;
+        padding-bottom: 28px;
+        border-bottom: 1.5px solid #1b1b1a;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      .logo {
+        width: 280px;
+        height: 280px;
+        margin-top: 120px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      .logo[src=""] {
+        visibility: hidden;
+      }
+      .name {
+        margin-top: 48px;
+        text-align: center;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 84px;
+        line-height: 1;
+        letter-spacing: -0.035em;
+      }
+      .handle {
+        margin-top: 16px;
+        color: var(--accent);
+        font-size: 30px;
+        font-weight: 500;
+      }
+      .actions {
+        display: flex;
+        gap: 28px;
+        margin-top: 80px;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+      }
+      .actions span {
+        padding: 20px 40px;
+        border: 1.5px solid #1b1b1a;
+        border-radius: 999px;
+      }
+      .actions .primary {
+        background: #1b1b1a;
+        color: #f5f2ec;
+      }
+      .footer {
+        align-self: stretch;
+        margin-top: auto;
+        padding-top: 28px;
+        border-top: 1px solid #d9d4ca;
+        text-align: center;
+        font-size: 26px;
+        color: #6e6a63;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="circle"></div>
+    <div class="header">// ATÉ A PRÓXIMA</div>
+    <img class="logo" src="{{logo}}" alt="" />
+    <h1 class="name">{{brandName}}</h1>
+    <div class="handle">{{brandHandle}}</div>
+    <div class="actions">
+      <span class="primary">SEGUIR</span>
+      <span>SALVAR</span>
+      <span>ENVIAR</span>
+    </div>
+    <p class="footer">{{closingText}}</p>
+  </body>
+</html>

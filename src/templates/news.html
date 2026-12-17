@@ -2,6 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Work+Sans:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
     <style>
       * {
         margin: 0;
@@ -9,44 +13,151 @@
         box-sizing: border-box;
       }
       body {
+        position: relative;
+        overflow: hidden;
         width: 1080px;
         height: 1350px;
-        padding: 80px;
-        background: var(--background);
-        color: var(--text);
-        font-family: Arial, sans-serif;
+        padding: 88px 88px 80px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        background: #f5f2ec;
+        color: #1b1b1a;
+        font-family: "Work Sans", sans-serif;
       }
-      .category {
-        color: var(--accent);
-        font-size: 36px;
-        font-weight: bold;
-        letter-spacing: 4px;
+      .theme-0 {
+        --color: #e05a2b;
+        --pill: #e05a2b;
+        --pill-text: #f5f2ec;
+      }
+      .theme-1 {
+        --color: #2f7d6b;
+        --pill: #2f7d6b;
+        --pill-text: #f5f2ec;
+      }
+      .theme-2 {
+        --color: #3b5ba5;
+        --pill: #3b5ba5;
+        --pill-text: #f5f2ec;
+      }
+      .theme-3 {
+        --color: #9c8226;
+        --pill: #c2a136;
+        --pill-text: #1b1b1a;
+      }
+      .label {
+        color: var(--color);
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+      }
+      .frame {
+        margin-top: 40px;
+        padding: 20px;
+        border: 1px solid #1b1b1a;
+      }
+      .frame img {
+        display: block;
+        width: 100%;
+        height: 440px;
+        object-fit: cover;
+      }
+      .credit {
+        margin-top: 12px;
+        font-size: 20px;
+        color: #9a958c;
+      }
+      .media:has(img[src=""]) {
+        display: none;
+      }
+      .content {
+        display: grid;
+        grid-template-columns: 120px minmax(0, 1fr);
+        gap: 32px;
+        margin-top: 56px;
+      }
+      .number {
+        color: #d9d4ca;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 96px;
+        font-weight: 500;
+        line-height: 0.85;
+        letter-spacing: -0.05em;
+      }
+      .title,
+      .summary {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
       }
       .title {
-        font-size: 72px;
-        line-height: 1.15;
-        margin-bottom: 40px;
+        -webkit-line-clamp: 3;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 64px;
+        line-height: 1.03;
+        letter-spacing: -0.03em;
       }
       .summary {
-        font-size: 40px;
-        line-height: 1.4;
-        color: var(--muted);
+        -webkit-line-clamp: 4;
+        margin-top: 26px;
+        font-size: 29px;
+        line-height: 1.5;
+        color: #6e6a63;
       }
       .footer {
-        font-size: 32px;
-        color: var(--footer);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: auto;
+        padding-top: 28px;
+        border-top: 1px solid #d9d4ca;
+        font-size: 22px;
+      }
+      .source {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        color: #6e6a63;
+      }
+      .pill {
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: var(--pill);
+        color: var(--pill-text);
+        font-family: "Space Grotesk", sans-serif;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+      }
+      .handle {
+        font-weight: 500;
       }
     </style>
   </head>
-  <body>
-    <div class="category">{{category}}</div>
-    <div>
-      <h1 class="title">{{title}}</h1>
-      <p class="summary">{{summary}}</p>
+  <body class="theme-{{theme}}">
+    <div class="label">NOTÍCIA {{number}}</div>
+    <div class="media">
+      <div class="frame">
+        <img
+          src="{{imageUrl}}"
+          alt=""
+          onerror="this.closest('.media').remove()"
+        />
+      </div>
+      <div class="credit">Imagem: {{source}}</div>
     </div>
-    <div class="footer">{{source}} · {{brandHandle}}</div>
+    <div class="content">
+      <div class="number">{{number}}</div>
+      <div>
+        <h1 class="title">{{title}}</h1>
+        <p class="summary">{{summary}}</p>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="source">
+        <span class="pill">{{category}}</span>
+        <span>fonte: {{source}}</span>
+      </div>
+      <span class="handle">{{brandHandle}}</span>
+    </div>
   </body>
 </html>
