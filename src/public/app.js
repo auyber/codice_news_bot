@@ -1,6 +1,10 @@
 const app = document.querySelector("#app");
 const fetchButton = document.querySelector("#fetch-button");
 const fetchStatus = document.querySelector("#fetch-status");
+const filterForm = document.querySelector("#filter-form");
+const fromInput = document.querySelector("#from");
+const toInput = document.querySelector("#to");
+const clearButton = document.querySelector("#clear-button");
 
 const createArticleItem = (article) => {
   const item = document.createElement("li");
@@ -16,18 +20,29 @@ const createArticleItem = (article) => {
   return item;
 };
 
+const buildNewsUrl = () => {
+  const params = new URLSearchParams();
+  if (fromInput.value) {
+    params.set("from", fromInput.value);
+  }
+  if (toInput.value) {
+    params.set("to", toInput.value);
+  }
+  return `/api/news?${params}`;
+};
+
 const loadArticles = async () => {
   app.textContent = "Carregando notícias...";
 
   try {
-    const response = await fetch("/api/news");
+    const response = await fetch(buildNewsUrl());
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const articles = await response.json();
 
     if (articles.length === 0) {
-      app.textContent = "Nenhuma notícia salva ainda.";
+      app.textContent = "Nenhuma notícia encontrada.";
       return;
     }
 
@@ -66,5 +81,15 @@ const fetchNewArticles = async () => {
 };
 
 fetchButton.addEventListener("click", fetchNewArticles);
+
+filterForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  loadArticles();
+});
+
+clearButton.addEventListener("click", () => {
+  filterForm.reset();
+  loadArticles();
+});
 
 loadArticles();

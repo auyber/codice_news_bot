@@ -10,6 +10,16 @@
     <h1>Codice News Bot</h1>
     <button id="fetch-button" type="button">Buscar notícias novas</button>
     <p id="fetch-status"></p>
+
+    <form id="filter-form">
+      <label for="from">De</label>
+      <input type="date" id="from" />
+      <label for="to">Até</label>
+      <input type="date" id="to" />
+      <button type="submit">Filtrar</button>
+      <button type="button" id="clear-button">Limpar</button>
+    </form>
+
     <main id="app"></main>
     <script src="app.js"></script>
   </body>
