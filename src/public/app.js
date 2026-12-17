@@ -1,4 +1,6 @@
 const app = document.querySelector("#app");
+const fetchButton = document.querySelector("#fetch-button");
+const fetchStatus = document.querySelector("#fetch-status");
 
 const createArticleItem = (article) => {
   const item = document.createElement("li");
@@ -37,5 +39,32 @@ const loadArticles = async () => {
     app.textContent = "Não foi possível carregar as notícias.";
   }
 };
+
+const fetchNewArticles = async () => {
+  fetchButton.disabled = true;
+  fetchStatus.textContent = "Buscando notícias...";
+
+  try {
+    const response = await fetch("/api/news/fetch", { method: "POST" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const { created, failed } = await response.json();
+
+    let message = `Notícias novas: ${created}.`;
+    if (failed.length > 0) {
+      message += ` Feeds com falha: ${failed.join(", ")}.`;
+    }
+    fetchStatus.textContent = message;
+    await loadArticles();
+  } catch (err) {
+    console.log("Failed to fetch news:", err);
+    fetchStatus.textContent = "Não foi possível buscar notícias.";
+  } finally {
+    fetchButton.disabled = false;
+  }
+};
+
+fetchButton.addEventListener("click", fetchNewArticles);
 
 loadArticles();
