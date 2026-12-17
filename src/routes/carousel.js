@@ -1,8 +1,7 @@
 const express = require("express");
 const router = express.Router();
+const { generate } = require("../controllers/carouselController");
 
-router.get("/", (req, res) => {
-  res.send("carousel route working!");
-});
+router.post("/generate", generate);
 
 module.exports = router;
