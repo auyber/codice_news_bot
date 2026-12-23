@@ -4,10 +4,15 @@ const {
   getStatus,
   rewriteArticles,
   generateCaption,
+  curateArticles,
 } = require("../services/ai");
 
 const MAX_ARTICLES = 18;
+const MAX_CANDIDATES = 60;
+const DEFAULT_PICKS = 6;
 const INVALID_ITEMS = `Send between 1 and ${MAX_ARTICLES} articles in items, each with id and title.`;
+const INVALID_CANDIDATES = `Send between 1 and ${MAX_CANDIDATES} articles in items, each with id and title.`;
+const INVALID_COUNT = `Send count as a whole number between 1 and ${MAX_ARTICLES}.`;
 
 const status = async (req, res) => {
   try {
@@ -31,10 +36,10 @@ const isValidItem = (item) =>
   typeof item.title === "string" &&
   item.title.trim() !== "";
 
-const hasValidItems = (items) =>
+const hasValidItems = (items, max = MAX_ARTICLES) =>
   Array.isArray(items) &&
   items.length > 0 &&
-  items.length <= MAX_ARTICLES &&
+  items.length <= max &&
   items.every(isValidItem);
 
 const toArticle = (item) => ({
@@ -123,4 +128,39 @@ const caption = async (req, res) => {
   }
 };
 
-module.exports = { status, rewrite, caption };
+const curate = async (req, res) => {
+  try {
+    const { items, provider, count = DEFAULT_PICKS } = req.body ?? {};
+
+    if (!hasValidItems(items, MAX_CANDIDATES)) {
+      return res.status(400).json({ error: INVALID_CANDIDATES });
+    }
+    if (!Number.isInteger(count) || count < 1 || count > MAX_ARTICLES) {
+      return res.status(400).json({ error: INVALID_COUNT });
+    }
+
+    const readyProvider = await getReadyProvider(res, provider);
+    if (!readyProvider) {
+      return;
+    }
+
+    try {
+      const picks = await curateArticles(
+        items.map(toArticle),
+        count,
+        readyProvider,
+      );
+      res.json({ picks });
+    } catch (err) {
+      console.log("Failed to curate the articles:", err.message);
+      res.status(502).json({
+        error: "A IA não conseguiu sugerir as melhores notícias.",
+        details: err.message,
+      });
+    }
+  } catch (err) {
+    res.status(500).json({ error: "Failed to curate the articles" });
+  }
+};
+
+module.exports = { status, rewrite, caption, curate };

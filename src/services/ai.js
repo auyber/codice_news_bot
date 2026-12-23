@@ -315,10 +315,66 @@ const generateCaption = async (articles, provider) => {
   return { caption, hashtags };
 };
 
+const CURATE_SYSTEM =
+  "Você é curador de um perfil brasileiro de tecnologia e programação. " +
+  "Escolhe as notícias mais relevantes e interessantes para esse público, " +
+  "evitando notícias repetidas ou muito parecidas. Responde SOMENTE em JSON.";
+
+const buildCuratePrompt = (articles, count) => {
+  const list = articles
+    .map((article) => {
+      const source = article.source ? `[${article.source}] ` : "";
+      return `${article.id}. ${source}${article.title}`;
+    })
+    .join("\n");
+
+  return [
+    "Notícias disponíveis (id. [fonte] título):",
+    list,
+    "",
+    `Escolha as ${count} melhores e mais variadas para o carrossel "Tech News da Semana".`,
+    "Evite duas notícias sobre o mesmo assunto. Use somente ids da lista acima.",
+    'Responda em JSON: {"picks":[{"id":123,"reason":"1 frase curta dizendo por que vale a pena"}]}',
+  ].join("\n");
+};
+
+// Asks the AI for the best articles; only ids that came from the list are kept
+const curateArticles = async (articles, count, provider) => {
+  const reply = await chat(CURATE_SYSTEM, buildCuratePrompt(articles, count), {
+    provider,
+    json: true,
+  });
+  const data = extractJson(reply);
+
+  if (!data || !Array.isArray(data.picks)) {
+    throw new Error("A IA não devolveu um JSON válido.");
+  }
+
+  const articlesById = new Map(articles.map((a) => [String(a.id), a]));
+  const picks = [];
+
+  for (const pick of data.picks) {
+    const article = articlesById.get(String(pick?.id));
+    if (!article || picks.some((item) => item.id === article.id)) {
+      continue;
+    }
+    picks.push({
+      id: article.id,
+      reason: typeof pick.reason === "string" ? pick.reason.trim() : "",
+    });
+  }
+
+  if (picks.length === 0) {
+    throw new Error("A IA não escolheu nenhuma notícia da lista.");
+  }
+  return picks.slice(0, count);
+};
+
 module.exports = {
   PROVIDERS,
   getStatus,
   chat,
   rewriteArticles,
   generateCaption,
+  curateArticles,
 };
