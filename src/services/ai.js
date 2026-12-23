@@ -237,4 +237,88 @@ const rewriteArticles = async (articles, provider) => {
   return { improved, failed };
 };
 
-module.exports = { PROVIDERS, getStatus, chat, rewriteArticles };
+const CAPTION_SYSTEM =
+  "Você escreve legendas para o Instagram de um perfil brasileiro de tecnologia e programação. " +
+  "Tom direto, informativo, com personalidade de dev. Escreve em português do Brasil. " +
+  "NUNCA inventa fatos: usa só o que está nas notícias.";
+
+const buildCaptionPrompt = (articles) => {
+  const list = articles
+    .map((article, index) => {
+      return `${index + 1}. ${article.title}. ${article.summary}`.trim();
+    })
+    .join("\n");
+
+  return [
+    'Carrossel "Tech News da Semana". Notícias do post:',
+    list,
+    "",
+    "Escreva a legenda do post: até 500 caracteres, começando com um gancho, " +
+      "citando as novidades e terminando chamando para salvar e seguir. Poucos emojis.",
+    'Depois, em uma linha separada começando exatamente com "Hashtags:", ' +
+      "liste de 10 a 15 hashtags relevantes (com #).",
+  ].join("\n");
+};
+
+// Splits the reply into [caption text, hashtag text]
+const splitHashtags = (text) => {
+  const marker = text.match(/hashtags?\s*:/i);
+  if (marker) {
+    return [
+      text.slice(0, marker.index),
+      text.slice(marker.index + marker[0].length),
+    ];
+  }
+
+  // The model forgot the "Hashtags:" line, so it looks for a line full of #
+  const lines = text.split("\n");
+  const index = lines.findIndex((line) => (line.match(/#/g) ?? []).length >= 3);
+  if (index === -1) {
+    return [text, ""];
+  }
+  return [lines.slice(0, index).join("\n"), lines.slice(index).join(" ")];
+};
+
+// Removes what models add around the caption: a "Legenda:" label, quotes and
+// the "#" left behind when the reply says "#Hashtags:"
+const cleanCaption = (text) => {
+  let caption = text
+    .replace(/^\s*legenda\s*:\s*/i, "")
+    .replace(/[\s#]+$/, "")
+    .trim();
+
+  if (/^["“]/.test(caption)) {
+    caption = caption.replace(/^["“]/, "").replace(/["”]$/, "").trim();
+  }
+  return caption;
+};
+
+const parseCaption = (text) => {
+  const [captionText, hashtagText] = splitHashtags(text);
+  const hashtags = hashtagText.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+
+  return {
+    caption: cleanCaption(captionText).slice(0, 2200),
+    hashtags: [...new Set(hashtags)].slice(0, 15),
+  };
+};
+
+const generateCaption = async (articles, provider) => {
+  const reply = await chat(CAPTION_SYSTEM, buildCaptionPrompt(articles), {
+    provider,
+  });
+  const { caption, hashtags } = parseCaption(reply);
+
+  if (!caption) {
+    throw new Error("A IA não devolveu uma legenda.");
+  }
+  return { caption, hashtags };
+};
+
+module.exports = {
+  PROVIDERS,
+  getStatus,
+  chat,
+  rewriteArticles,
+  generateCaption,
+};

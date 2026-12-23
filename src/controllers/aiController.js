@@ -1,7 +1,13 @@
 const config = require("../../config/ai");
-const { PROVIDERS, getStatus, rewriteArticles } = require("../services/ai");
+const {
+  PROVIDERS,
+  getStatus,
+  rewriteArticles,
+  generateCaption,
+} = require("../services/ai");
 
 const MAX_ARTICLES = 18;
+const INVALID_ITEMS = `Send between 1 and ${MAX_ARTICLES} articles in items, each with id and title.`;
 
 const status = async (req, res) => {
   try {
@@ -25,6 +31,12 @@ const isValidItem = (item) =>
   typeof item.title === "string" &&
   item.title.trim() !== "";
 
+const hasValidItems = (items) =>
+  Array.isArray(items) &&
+  items.length > 0 &&
+  items.length <= MAX_ARTICLES &&
+  items.every(isValidItem);
+
 const toArticle = (item) => ({
   id: item.id,
   title: item.title.trim(),
@@ -33,40 +45,42 @@ const toArticle = (item) => ({
   category: item.category,
 });
 
+// Returns the provider to use, or answers the request with an error and returns null
+const getReadyProvider = async (res, provider = config.provider) => {
+  if (!PROVIDERS.includes(provider)) {
+    res.status(400).json({ error: `Use one of: ${PROVIDERS.join(", ")}.` });
+    return null;
+  }
+
+  const aiStatus = await getStatus(provider);
+  if (!aiStatus.ready) {
+    res.status(409).json({
+      error: aiStatus.enabled
+        ? "A IA não está pronta."
+        : "A IA está desligada.",
+      missing: aiStatus.missing,
+    });
+    return null;
+  }
+  return provider;
+};
+
 const rewrite = async (req, res) => {
   try {
-    const { items, provider = config.provider } = req.body ?? {};
+    const { items, provider } = req.body ?? {};
 
-    if (
-      !Array.isArray(items) ||
-      items.length === 0 ||
-      items.length > MAX_ARTICLES ||
-      !items.every(isValidItem)
-    ) {
-      return res.status(400).json({
-        error: `Send between 1 and ${MAX_ARTICLES} articles in items, each with id and title.`,
-      });
+    if (!hasValidItems(items)) {
+      return res.status(400).json({ error: INVALID_ITEMS });
     }
 
-    if (!PROVIDERS.includes(provider)) {
-      return res.status(400).json({
-        error: `Use one of: ${PROVIDERS.join(", ")}.`,
-      });
-    }
-
-    const aiStatus = await getStatus(provider);
-    if (!aiStatus.ready) {
-      return res.status(409).json({
-        error: aiStatus.enabled
-          ? "A IA não está pronta."
-          : "A IA está desligada.",
-        missing: aiStatus.missing,
-      });
+    const readyProvider = await getReadyProvider(res, provider);
+    if (!readyProvider) {
+      return;
     }
 
     const { improved, failed } = await rewriteArticles(
       items.map(toArticle),
-      provider,
+      readyProvider,
     );
 
     if (improved.length === 0) {
@@ -82,4 +96,31 @@ const rewrite = async (req, res) => {
   }
 };
 
-module.exports = { status, rewrite };
+const caption = async (req, res) => {
+  try {
+    const { items, provider } = req.body ?? {};
+
+    if (!hasValidItems(items)) {
+      return res.status(400).json({ error: INVALID_ITEMS });
+    }
+
+    const readyProvider = await getReadyProvider(res, provider);
+    if (!readyProvider) {
+      return;
+    }
+
+    try {
+      res.json(await generateCaption(items.map(toArticle), readyProvider));
+    } catch (err) {
+      console.log("Failed to generate the caption:", err.message);
+      res.status(502).json({
+        error: "A IA não conseguiu gerar a legenda.",
+        details: err.message,
+      });
+    }
+  } catch (err) {
+    res.status(500).json({ error: "Failed to generate the caption" });
+  }
+};
+
+module.exports = { status, rewrite, caption };
