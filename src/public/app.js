@@ -1,6 +1,8 @@
 const app = document.querySelector("#app");
 const fetchButton = document.querySelector("#fetch-button");
 const fetchStatus = document.querySelector("#fetch-status");
+const aiProvider = document.querySelector("#ai-provider");
+const aiStatus = document.querySelector("#ai-status");
 const filterForm = document.querySelector("#filter-form");
 const fromInput = document.querySelector("#from");
 const toInput = document.querySelector("#to");
@@ -134,6 +136,44 @@ const fetchNewArticles = async () => {
     fetchStatus.textContent = "Não foi possível buscar notícias.";
   } finally {
     fetchButton.disabled = false;
+  }
+};
+
+// Asks the server if the AI is ready; without a provider, uses the default one
+const checkAi = async (provider) => {
+  aiStatus.textContent = "Verificando a IA...";
+  aiStatus.className = "";
+
+  try {
+    const params = new URLSearchParams();
+    if (provider) {
+      params.set("provider", provider);
+    }
+    const response = await fetch(`/api/ai/status?${params}`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const status = await response.json();
+
+    // Ignores an old answer when another provider was picked meanwhile
+    if (provider && provider !== aiProvider.value) {
+      return;
+    }
+    aiProvider.value = status.provider;
+
+    if (!status.enabled) {
+      aiStatus.textContent = "IA desligada.";
+    } else if (status.ready) {
+      aiStatus.textContent = "Pronta para usar.";
+      aiStatus.className = "ai-ready";
+    } else {
+      aiStatus.textContent = `Não está pronta. ${status.missing.join(" ")}`;
+      aiStatus.className = "ai-missing";
+    }
+  } catch (err) {
+    console.log("Failed to check the AI:", err);
+    aiStatus.textContent = "Não foi possível verificar a IA.";
+    aiStatus.className = "ai-missing";
   }
 };
 
@@ -307,6 +347,7 @@ const downloadSlides = () => {
 };
 
 fetchButton.addEventListener("click", fetchNewArticles);
+aiProvider.addEventListener("change", () => checkAi(aiProvider.value));
 generateButton.addEventListener("click", generateCarousel);
 downloadButton.addEventListener("click", downloadSlides);
 preview.addEventListener("click", () => preview.close());
@@ -324,3 +365,4 @@ clearButton.addEventListener("click", () => {
 });
 
 loadArticles();
+checkAi();

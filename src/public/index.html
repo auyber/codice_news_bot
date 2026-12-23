@@ -11,6 +11,17 @@
     <button id="fetch-button" type="button">Buscar notícias novas</button>
     <p id="fetch-status"></p>
 
+    <section id="ai-bar">
+      <label for="ai-provider">IA</label>
+      <select id="ai-provider">
+        <option value="ollama">Ollama (local)</option>
+        <option value="claude">Claude</option>
+        <option value="chatgpt">ChatGPT</option>
+        <option value="none">Desligada</option>
+      </select>
+      <span id="ai-status"></span>
+    </section>
+
     <form id="filter-form">
       <label for="from">De</label>
       <input type="date" id="from" />

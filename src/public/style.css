@@ -5,6 +5,20 @@ body {
   padding: 24px;
 }
 
+#ai-bar {
+  margin: 8px 0;
+}
+
+.ai-ready {
+  color: #1a7f37;
+  font-weight: bold;
+}
+
+.ai-missing {
+  color: #b23b12;
+  font-weight: bold;
+}
+
 #selection-bar {
   background: white;
   font-weight: bold;
