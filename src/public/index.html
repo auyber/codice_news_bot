@@ -60,6 +60,19 @@
       <span id="pending-warning"></span>
       <p id="improve-status"></p>
     </form>
+
+    <section id="caption-section" hidden>
+      <h2>Legenda do post</h2>
+      <button id="caption-button" type="button">Gerar legenda com IA</button>
+      <button id="copy-button" type="button" disabled>Copiar</button>
+      <p id="caption-status"></p>
+      <textarea
+        id="caption-text"
+        rows="10"
+        placeholder="Gere a legenda com a IA ou escreva a sua aqui."
+      ></textarea>
+    </section>
+
     <main id="app"></main>
     <dialog id="preview">
       <img id="preview-image" alt="" />

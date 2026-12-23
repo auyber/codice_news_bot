@@ -22,6 +22,11 @@ const updateButton = document.querySelector("#update-button");
 const pendingWarning = document.querySelector("#pending-warning");
 const improveButton = document.querySelector("#improve-button");
 const improveStatus = document.querySelector("#improve-status");
+const captionSection = document.querySelector("#caption-section");
+const captionButton = document.querySelector("#caption-button");
+const copyButton = document.querySelector("#copy-button");
+const captionStatus = document.querySelector("#caption-status");
+const captionText = document.querySelector("#caption-text");
 
 const MAX_SELECTED = 18;
 const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
@@ -32,6 +37,7 @@ let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
 let isImproving = false;
+let isCaptioning = false;
 
 // Blocked while the slides don't show what is written in the fields
 const updateDownloadButton = () => {
@@ -39,12 +45,15 @@ const updateDownloadButton = () => {
     isGenerating || hasPendingChanges || slideCount === 0;
 };
 
+// Only one of these jobs runs at a time
+const isBusy = () => isGenerating || isImproving || isCaptioning;
+
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
-  generateButton.disabled =
-    isGenerating || isImproving || selectedIds.size === 0;
-  updateButton.disabled = isGenerating || isImproving;
-  improveButton.disabled = isGenerating || isImproving;
+  generateButton.disabled = isBusy() || selectedIds.size === 0;
+  updateButton.disabled = isBusy();
+  improveButton.disabled = isBusy();
+  captionButton.disabled = isBusy();
   updateDownloadButton();
 
   const limitReached = selectedIds.size >= MAX_SELECTED;
@@ -271,6 +280,10 @@ const showEditor = () => {
   editorCards.replaceChildren(...carouselIds.map(createEditorCard));
   editor.hidden = false;
   improveStatus.textContent = "";
+  captionSection.hidden = false;
+  captionText.value = "";
+  captionStatus.textContent = "";
+  copyButton.disabled = true;
   setPendingChanges(false);
 };
 
@@ -342,6 +355,65 @@ const improveTexts = async () => {
   }
 };
 
+// Asks the AI for a caption based on the texts that are in the editor now
+const requestCaption = async () => {
+  const items = Object.entries(readEdits())
+    .map(([id, values]) => ({
+      id,
+      title: values.title,
+      summary: values.summary,
+    }))
+    .filter((item) => item.title);
+
+  const response = await fetch("/api/ai/caption", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: aiProvider.value, items }),
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    const reasons = data.missing ?? [data.details ?? ""];
+    throw new Error([data.error, ...reasons].join(" ").trim());
+  }
+  return data;
+};
+
+const makeCaption = async () => {
+  isCaptioning = true;
+  updateSelection();
+  captionStatus.textContent = "Gerando a legenda...";
+
+  try {
+    const { caption, hashtags } = await requestCaption();
+    captionText.value = [caption, hashtags.join(" ")]
+      .filter(Boolean)
+      .join("\n\n");
+    copyButton.disabled = false;
+    captionStatus.textContent =
+      hashtags.length > 0
+        ? "Legenda gerada. Revise o texto e copie."
+        : "Legenda gerada, mas sem hashtags. Revise o texto e copie.";
+  } catch (err) {
+    console.log("Failed to generate the caption:", err);
+    captionStatus.textContent = `Não foi possível gerar a legenda. ${err.message}`;
+  } finally {
+    isCaptioning = false;
+    updateSelection();
+  }
+};
+
+const copyCaption = async () => {
+  try {
+    await navigator.clipboard.writeText(captionText.value);
+    captionStatus.textContent = "Legenda copiada.";
+  } catch (err) {
+    console.log("Failed to copy the caption:", err);
+    captionStatus.textContent =
+      "Não foi possível copiar. Selecione o texto e use Ctrl+C.";
+  }
+};
+
 // Returns true when the slides were generated
 const requestSlides = async (body) => {
   isGenerating = true;
@@ -379,6 +451,7 @@ const requestSlides = async (body) => {
 const generateCarousel = async () => {
   const articleIds = [...selectedIds];
   editor.hidden = true;
+  captionSection.hidden = true;
 
   if (await requestSlides({ articleIds, cover: readCover() })) {
     carouselIds = articleIds;
@@ -409,6 +482,11 @@ aiProvider.addEventListener("change", () => checkAi(aiProvider.value));
 generateButton.addEventListener("click", generateCarousel);
 downloadButton.addEventListener("click", downloadSlides);
 improveButton.addEventListener("click", improveTexts);
+captionButton.addEventListener("click", makeCaption);
+copyButton.addEventListener("click", copyCaption);
+captionText.addEventListener("input", () => {
+  copyButton.disabled = captionText.value.trim() === "";
+});
 preview.addEventListener("click", () => preview.close());
 editor.addEventListener("input", () => setPendingChanges(true));
 editor.addEventListener("submit", updateCarousel);

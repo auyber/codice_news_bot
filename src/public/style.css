@@ -95,3 +95,14 @@ ul {
   color: #b23b12;
   font-weight: bold;
 }
+
+#caption-section {
+  margin-top: 24px;
+}
+
+#caption-text {
+  box-sizing: border-box;
+  font: inherit;
+  padding: 6px;
+  width: 100%;
+}
