@@ -157,4 +157,84 @@ const chat = async (system, user, options = {}) => {
   return reply.trim();
 };
 
-module.exports = { PROVIDERS, getStatus, chat };
+// Same categories as the panel's category list
+const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
+
+const REWRITE_SYSTEM =
+  "Você é editor de um perfil de Instagram brasileiro sobre tecnologia e programação. " +
+  "Reescreve notícias de forma clara, direta e técnica, em português do Brasil. " +
+  "NUNCA inventa fatos: usa só o que está no texto. Responde SOMENTE em JSON.";
+
+const buildRewritePrompt = (article) => {
+  return [
+    "Reescreva esta notícia para um slide de carrossel.",
+    `Título original: ${article.title}`,
+    `Resumo original: ${article.summary || "(sem resumo)"}`,
+    `Fonte: ${article.source}`,
+    "",
+    "Regras:",
+    '- "title": chamada curta e forte, com no máximo 70 caracteres, sem exagero.',
+    '- "summary": 1 a 2 frases completas, com no máximo 210 caracteres, terminando com ponto final.',
+    `- "category": uma destas: ${CATEGORIES.join(", ")}.`,
+    "- Se o texto original estiver em outro idioma, traduza para o português do Brasil.",
+    "",
+    'Responda em JSON: {"title":"...","summary":"...","category":"..."}',
+  ].join("\n");
+};
+
+// Models sometimes wrap the JSON in extra text, so it takes what is between { and }
+const extractJson = (text) => {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch (err) {
+    return null;
+  }
+};
+
+const rewriteArticle = async (article, provider) => {
+  const reply = await chat(REWRITE_SYSTEM, buildRewritePrompt(article), {
+    provider,
+    json: true,
+  });
+  const data = extractJson(reply);
+
+  if (!data || typeof data.title !== "string" || data.title.trim() === "") {
+    throw new Error("A IA não devolveu um JSON válido.");
+  }
+
+  return {
+    title: data.title.trim().slice(0, 120),
+    summary: String(data.summary ?? article.summary)
+      .trim()
+      .slice(0, 300),
+    category: CATEGORIES.includes(data.category)
+      ? data.category
+      : article.category,
+  };
+};
+
+// One article at a time, so a local model is never asked for many answers at once
+const rewriteArticles = async (articles, provider) => {
+  const improved = [];
+  const failed = [];
+
+  for (const article of articles) {
+    try {
+      const rewritten = await rewriteArticle(article, provider);
+      improved.push({ id: article.id, ...rewritten });
+    } catch (err) {
+      console.log("Failed to rewrite article:", article.id, err.message);
+      failed.push({ id: article.id, error: err.message });
+    }
+  }
+
+  return { improved, failed };
+};
+
+module.exports = { PROVIDERS, getStatus, chat, rewriteArticles };

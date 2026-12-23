@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
-const { status } = require("../controllers/aiController");
+const { status, rewrite } = require("../controllers/aiController");
 
 router.get("/status", status);
+router.post("/rewrite", rewrite);
 
 module.exports = router;
