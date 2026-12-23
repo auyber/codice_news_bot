@@ -20,6 +20,8 @@ const editionInput = document.querySelector("#edit-edition");
 const periodInput = document.querySelector("#edit-period");
 const updateButton = document.querySelector("#update-button");
 const pendingWarning = document.querySelector("#pending-warning");
+const improveButton = document.querySelector("#improve-button");
+const improveStatus = document.querySelector("#improve-status");
 
 const MAX_SELECTED = 18;
 const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
@@ -29,6 +31,7 @@ let carouselIds = [];
 let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
+let isImproving = false;
 
 // Blocked while the slides don't show what is written in the fields
 const updateDownloadButton = () => {
@@ -38,8 +41,10 @@ const updateDownloadButton = () => {
 
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
-  generateButton.disabled = isGenerating || selectedIds.size === 0;
-  updateButton.disabled = isGenerating;
+  generateButton.disabled =
+    isGenerating || isImproving || selectedIds.size === 0;
+  updateButton.disabled = isGenerating || isImproving;
+  improveButton.disabled = isGenerating || isImproving;
   updateDownloadButton();
 
   const limitReached = selectedIds.size >= MAX_SELECTED;
@@ -265,6 +270,7 @@ const createEditorCard = (id, index) => {
 const showEditor = () => {
   editorCards.replaceChildren(...carouselIds.map(createEditorCard));
   editor.hidden = false;
+  improveStatus.textContent = "";
   setPendingChanges(false);
 };
 
@@ -282,6 +288,58 @@ const readEdits = () => {
       return [card.dataset.id, Object.fromEntries(values)];
     }),
   );
+};
+
+// Asks the AI to rewrite one article; the server answers with the new texts
+const requestImprovement = async (id, values) => {
+  const response = await fetch("/api/ai/rewrite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      provider: aiProvider.value,
+      items: [{ id, ...values }],
+    }),
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    const reasons =
+      data.missing ?? data.failed?.map((item) => item.error) ?? [];
+    throw new Error([data.error, ...reasons].join(" "));
+  }
+  return data.improved[0];
+};
+
+const applyImprovement = (id, improved) => {
+  const card = editorCards.querySelector(`fieldset[data-id="${id}"]`);
+  for (const field of ["title", "summary", "category"]) {
+    card.querySelector(`[name="${field}"]`).value = improved[field];
+  }
+};
+
+// One request per article, so the panel can show the progress. It stops at the
+// first error: the usual causes (AI closed, missing key) would fail all the rest
+const improveTexts = async () => {
+  const entries = Object.entries(readEdits());
+  let done = 0;
+  isImproving = true;
+  updateSelection();
+
+  try {
+    for (const [id, values] of entries) {
+      improveStatus.textContent = `Melhorando ${done + 1} de ${entries.length}...`;
+      applyImprovement(id, await requestImprovement(id, values));
+      done++;
+      setPendingChanges(true);
+    }
+    improveStatus.textContent = `${done} de ${entries.length} notícias melhoradas. Revise os textos e clique em "Atualizar slides".`;
+  } catch (err) {
+    console.log("Failed to improve the texts:", err);
+    improveStatus.textContent = `Não foi possível melhorar todos os textos (${done} de ${entries.length} feitos). ${err.message}`;
+  } finally {
+    isImproving = false;
+    updateSelection();
+  }
 };
 
 // Returns true when the slides were generated
@@ -350,6 +408,7 @@ fetchButton.addEventListener("click", fetchNewArticles);
 aiProvider.addEventListener("change", () => checkAi(aiProvider.value));
 generateButton.addEventListener("click", generateCarousel);
 downloadButton.addEventListener("click", downloadSlides);
+improveButton.addEventListener("click", improveTexts);
 preview.addEventListener("click", () => preview.close());
 editor.addEventListener("input", () => setPendingChanges(true));
 editor.addEventListener("submit", updateCarousel);
