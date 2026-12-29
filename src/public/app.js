@@ -82,6 +82,8 @@ const updateSelection = () => {
 
 const createArticleItem = (article) => {
   const item = document.createElement("li");
+  // the 3D effects and the card tag use the category
+  item.dataset.category = article.category;
 
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
@@ -709,6 +711,20 @@ clearButton.addEventListener("click", () => {
   loadArticles();
 });
 
+// The panel uses the accent color of config/brand.js, the same of the slides
+const loadBrand = async () => {
+  try {
+    const response = await fetch("/api/brand");
+    const { accentColor } = await response.json();
+    if (/^#[0-9a-f]{3,8}$/i.test(accentColor)) {
+      document.documentElement.style.setProperty("--accent", accentColor);
+    }
+  } catch (err) {
+    console.log("Failed to load the brand:", err);
+  }
+};
+
+loadBrand();
 loadArticles();
 checkAi();
 loadHistory();
