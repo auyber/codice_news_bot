@@ -6,7 +6,8 @@ Ferramenta pra gerar carrosséis de notícias de tecnologia prontos pro Instagra
 busca notícias em feeds RSS, permite filtrar por data, você escolhe de 1 a 18 e
 ela gera os slides em PNG (capa, notícias e fechamento) no template
 **Tech News da Semana**. Dá pra revisar os textos, atualizar as imagens e baixar
-tudo em ZIP.
+tudo em ZIP. Opcionalmente, uma IA ajuda a escolher as notícias, melhorar os
+textos e escrever a legenda do post.
 
 Não é uma ferramenta amarrada a um perfil específico: o template é o padrão pra
 todos, e o nome, o @, o logo e a cor de destaque ficam em um arquivo de
@@ -18,15 +19,17 @@ exemplo.
 
 1. O backend busca notícias de tecnologia em feeds RSS
 2. O painel web lista o que foi encontrado, com filtro por data
-3. Você seleciona de 1 a 18 notícias
+3. Você seleciona de 1 a 18 notícias (ou pede para a IA sugerir as melhores)
 4. O sistema gera os slides: capa, uma lâmina por notícia e fechamento
-5. Você amplia a prévia, ajusta os textos e atualiza os slides
-6. Baixa o ZIP e posta manualmente no Instagram
+5. Você amplia a prévia, ajusta os textos (a IA pode melhorar) e atualiza os slides
+6. Gera a legenda do post com a IA, se quiser
+7. Baixa o ZIP e posta manualmente no Instagram
 
 ## Status atual
 
 As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)** e
-**3 (Painel)** foram concluídas. O que já funciona hoje:
+**3 (Painel)** foram concluídas, e a **Milestone 4 (Melhorias)** está em andamento.
+O que já funciona hoje:
 
 ### Notícias
 
@@ -61,8 +64,21 @@ As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)** 
 - Slide de notícia sem imagem (ou com imagem que não carrega) é gerado sem o
   quadro da foto
 
+### IA (opcional)
+
+- Três provedores, escolhidos no painel: **Ollama** (padrão, roda no seu
+  computador), **Claude** e **ChatGPT**. Também dá para desligar a IA
+- Ao trocar de provedor, o painel avisa o que falta para ele funcionar
+- **Sugerir melhores com IA**: marca as notícias mais relevantes da lista e mostra
+  o motivo de cada uma
+- **Melhorar com IA**: traduz e reescreve título e resumo de cada notícia
+- **Gerar legenda com IA**: escreve a legenda e as hashtags do post, com botão para
+  copiar
+
+Veja como configurar em [Configurando a IA](#configurando-a-ia).
+
 O que ainda **não** existe: histórico de carrosséis, busca automática agendada,
-modo de IA opcional e deploy.
+mais fontes de notícias, testes automatizados e deploy.
 
 ## Stack
 
@@ -71,6 +87,8 @@ modo de IA opcional e deploy.
 - **rss-parser**: leitura dos feeds RSS
 - **Playwright**: HTML para PNG
 - **archiver**: ZIP com os slides
+- **Ollama, Claude ou ChatGPT** (opcional): IA para sugerir, melhorar e legendar.
+  As chamadas usam o `fetch` do próprio Node, sem biblioteca extra
 - **HTML, CSS e JavaScript puro**: painel web e templates dos slides
 
 ## Como rodar
@@ -95,18 +113,25 @@ No Linux (incluindo o WSL), o navegador pode precisar de bibliotecas do sistema.
 a geração de imagem falhar com o erro `error while loading shared libraries`, rode
 `npx playwright install-deps chromium` (pede a senha do `sudo`).
 
-**No ar:** ainda não publicado. O deploy está previsto para a Milestone 4.
+A IA é opcional. Com o Ollama instalado, ela já funciona sem configurar nada. Para
+usar o Claude ou o ChatGPT, veja [Configurando a IA](#configurando-a-ia).
+
+**No ar:** ainda não publicado.
 
 ## Endpoints
 
-| Método | Rota                             | O que faz                                                                                                                       |
-| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                              | Abre o painel web                                                                                                               |
-| `GET`  | `/api/news`                      | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD` |
-| `POST` | `/api/news/fetch`                | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                      |
-| `POST` | `/api/carousel/generate`         | Gera os slides das notícias enviadas e responde `{ "slides": ["/output/slide-1.png", ...] }`                                    |
-| `GET`  | `/api/carousel/download?total=N` | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                 |
-| `GET`  | `/output/slide-N.png`            | Entrega a imagem de um slide já gerado                                                                                          |
+| Método | Rota                             | O que faz                                                                                                                          |
+| ------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                              | Abre o painel web                                                                                                                  |
+| `GET`  | `/api/news`                      | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`    |
+| `POST` | `/api/news/fetch`                | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                         |
+| `POST` | `/api/carousel/generate`         | Gera os slides das notícias enviadas e responde `{ "slides": ["/output/slide-1.png", ...] }`                                       |
+| `GET`  | `/api/carousel/download?total=N` | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                    |
+| `GET`  | `/output/slide-N.png`            | Entrega a imagem de um slide já gerado                                                                                             |
+| `GET`  | `/api/ai/status`                 | Diz se a IA está pronta: `{ "provider", "enabled", "ready", "missing" }`. Aceita `?provider=ollama`, `claude`, `chatgpt` ou `none` |
+| `POST` | `/api/ai/curate`                 | Escolhe as melhores notícias de uma lista. Responde `{ "picks": [{ "id", "reason" }] }`                                            |
+| `POST` | `/api/ai/rewrite`                | Traduz e reescreve título e resumo. Responde `{ "improved": [...], "failed": [...] }`                                              |
+| `POST` | `/api/ai/caption`                | Escreve a legenda do post. Responde `{ "caption", "hashtags" }`                                                                    |
 
 O corpo do `POST /api/carousel/generate`:
 
@@ -118,6 +143,15 @@ O corpo do `POST /api/carousel/generate`:
 
 Ele responde `400` para quantidade de ids inválida, título vazio ou endereço de
 imagem que não começa com `http`, e `404` se algum id não existir.
+
+Os `POST /api/ai/...` recebem um JSON com `provider` (opcional, usa o padrão do
+servidor) e `items`, a lista de notícias (`id` e `title` são obrigatórios; `source`
+e `summary` ajudam a IA). O `curate` aceita até 60 notícias e um `count` de 1 a 18
+(padrão 6). O `rewrite` e o `caption` aceitam até 18.
+
+Erros: `400` para pedido inválido, `409` quando a IA está desligada ou falta algo
+(a resposta traz `missing` com o que falta) e `502` quando a IA responde algo
+inútil ou falha.
 
 ### Exemplo de uso
 
@@ -154,18 +188,98 @@ Tudo que é da marca fica em `config/brand.js`:
 | `accentColor` | Cor de destaque                                             |
 | `closingText` | Texto do slide de fechamento                                |
 
+## Configurando a IA
+
+A IA é **opcional**: sem ela, o projeto funciona do mesmo jeito. Ela entra em três
+botões do painel:
+
+| Botão                       | O que a IA faz                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| **Sugerir melhores com IA** | Escolhe 6 notícias entre as da lista (até 60) e explica o motivo de cada uma    |
+| **Melhorar com IA**         | Traduz e reescreve título e resumo de cada notícia do carrossel                 |
+| **Gerar legenda com IA**    | Escreve a legenda do post e as hashtags, num campo editável com botão de copiar |
+
+A IA só trabalha com o texto das notícias, e nada é publicado sozinho. Ela pode
+errar (trocar uma categoria, misturar idiomas, escolher notícias parecidas), então
+sempre revise antes de usar.
+
+### Escolhendo o provedor
+
+O seletor **IA**, no topo do painel, troca o provedor na hora e avisa o que falta
+para ele funcionar. O padrão de quando o servidor abre vem da variável
+`AI_PROVIDER`.
+
+| Provedor        | Valor     | Custo                             | O que precisa                                          |
+| --------------- | --------- | --------------------------------- | ------------------------------------------------------ |
+| Ollama (padrão) | `ollama`  | Grátis, roda no seu computador    | Ollama aberto e o modelo baixado                       |
+| Claude          | `claude`  | Pago por uso, na API da Anthropic | Chave de API em `ANTHROPIC_API_KEY`                    |
+| ChatGPT         | `chatgpt` | Pago por uso, na API da OpenAI    | Chave de API em `OPENAI_API_KEY`                       |
+| Desligada       | `none`    | -                                 | Nada. Os botões de IA respondem que ela está desligada |
+
+### Ollama (padrão)
+
+1. Instale o [Ollama](https://ollama.com) e deixe-o aberto
+2. Baixe o modelo: `ollama pull llama3.1`
+3. Pronto. Sem `.env`, o projeto usa `http://localhost:11434` e o `llama3.1`
+
+Modelos locais são mais lentos (sem placa de vídeo, uma legenda leva cerca de um
+minuto) e erram mais do que o Claude e o ChatGPT. Para usar outro modelo, mude
+`OLLAMA_MODEL`.
+
+No **WSL com o Ollama instalado no Windows**, o `localhost` do WSL não alcança o
+Ollama por padrão. Ative a rede espelhada: no arquivo `%UserProfile%\.wslconfig`
+(no Windows) coloque `[wsl2]` e `networkingMode=mirrored`, e rode `wsl --shutdown`.
+
+### Claude e ChatGPT
+
+Os dois usam **chave de API própria, cobrada à parte da assinatura**: ter o Claude
+Pro ou o ChatGPT Plus não dá acesso à API. Cada pedido gasta um pouco de crédito.
+
+1. Crie uma chave em [console.anthropic.com](https://console.anthropic.com) (Claude)
+   ou em [platform.openai.com](https://platform.openai.com) (ChatGPT)
+2. Copie o `.env.example` para `.env` e cole a chave:
+   ```bash
+   cp .env.example .env
+   ```
+3. Reinicie o servidor. O `node --watch` não reinicia quando só o `.env` muda
+
+A chave fica só no `.env`, que está no `.gitignore` e **nunca vai para o GitHub**.
+Não coloque a chave no código nem no painel.
+
+O fluxo completo foi testado com o Ollama. As chamadas ao Claude e ao ChatGPT
+seguem a documentação das duas APIs, mas ainda não foram testadas com uma chave
+real.
+
+### Variáveis do `.env`
+
+| Variável            | Padrão                   | Para que serve                                             |
+| ------------------- | ------------------------ | ---------------------------------------------------------- |
+| `AI_PROVIDER`       | `ollama`                 | Provedor ao abrir: `ollama`, `claude`, `chatgpt` ou `none` |
+| `OLLAMA_HOST`       | `http://localhost:11434` | Endereço do Ollama                                         |
+| `OLLAMA_MODEL`      | `llama3.1`               | Modelo do Ollama                                           |
+| `ANTHROPIC_API_KEY` | vazio                    | Chave da API da Anthropic (Claude)                         |
+| `CLAUDE_MODEL`      | `claude-haiku-5-5`       | Modelo do Claude                                           |
+| `OPENAI_API_KEY`    | vazio                    | Chave da API da OpenAI (ChatGPT)                           |
+| `OPENAI_MODEL`      | `gpt-4o-mini`            | Modelo do ChatGPT                                          |
+
+Os modelos padrão do Claude e do ChatGPT são pequenos e baratos. Se o provedor
+aposentar algum deles, basta colocar o nome de outro modelo na variável.
+
 ## Estrutura do projeto
 
 ```
 index.js                         # cria o servidor e monta as rotas
+.env.example                     # modelo do .env (provedor de IA e chaves)
 config/brand.js                  # nome, @, edição, logo, cor e texto final
+config/ai.js                     # provedor de IA, modelos e chaves (lidos do .env)
 src/
   database.js                    # conexão com o SQLite (Sequelize)
   models/Article.js              # tabela articles
-  routes/                        # endereços da API (news, carousel)
-  controllers/                   # o que cada rota faz (news e carousel)
+  routes/                        # endereços da API (news, carousel, ai)
+  controllers/                   # o que cada rota faz (news, carousel e ai)
   services/newsFetcher.js        # lê os feeds RSS e salva as notícias
   services/slideRenderer.js      # preenche os templates e gera os PNGs
+  services/ai.js                 # fala com o Ollama, o Claude e o ChatGPT
   templates/                     # HTML/CSS dos slides (cover, news e closing)
   public/                        # painel web (HTML, CSS e JavaScript)
 output/                          # PNGs gerados (fora do Git)
@@ -183,16 +297,22 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
 - [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
 - [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
-- [ ] **Milestone 4: Melhorias** — histórico, busca automática agendada, modo de IA opcional e deploy
+- [ ] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, testes automatizados, histórico de carrosséis e busca automática agendada
 
 ## Uso de IA neste projeto
 
-Este é um projeto de aprendizado, e foi utilizada IA (Claude, da Anthropic) para:
+Este é um projeto de aprendizado e de portfólio, feito com ajuda de IA (Claude, da
+Anthropic). Para deixar claro como ela entrou:
 
-- Revisar o código, organizar milestones e issues, revisar o andamento e escrever
-  e atualizar a documentação deste README.
-- Criar aulas em vídeo explicando o código, a partir do próprio projeto, para
-  reforçar o aprendizado.
+- **Revisão e documentação:** o Claude revisou o código, ajudou a organizar
+  milestones e issues, acompanhou o andamento e escreveu e atualizou este README.
+- **Aulas:** ele também me ajudou a criar aulas em vídeo explicando o código, a
+  partir do próprio projeto, para reforçar o aprendizado.
+- **Modo de IA e painel:** a integração com a IA (provedores, rotas `/api/ai` e os
+  botões do painel) e o front-end do painel nessa fase foram implementados com o
+  Claude, para ganhar velocidade. Eu defini o que construir, escolhi as decisões
+  (Ollama como padrão, chaves só no `.env`, aviso do que falta), testei no
+  navegador, revisei e fiz os commits.
 
 ---
 
