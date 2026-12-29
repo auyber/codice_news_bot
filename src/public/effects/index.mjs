@@ -1,10 +1,20 @@
 import * as THREE from "three";
 import { createRain } from "./rain.mjs";
+import { buildShape } from "./shapes.mjs";
 import {
+  SHAPE_BY_CATEGORY,
+  SHAPE_DURATION_MS,
   DEFAULT_ACCENT,
+  createSpawner,
+  easeOutCubic,
   effectsEnabledByDefault,
   hexToRgb,
+  lifeEnvelope,
+  oppositeSide,
+  planPlacement,
   rainBoost,
+  screenToWorld,
+  unitsPerPixel,
 } from "./logic.mjs";
 
 const FOV = 50;
@@ -12,6 +22,7 @@ const CAMERA_Z = 10;
 const STORAGE_KEY = "codice-effects";
 
 const toggleButton = document.querySelector("#effects-toggle");
+const list = document.querySelector("#app");
 
 // localStorage can be blocked: the effects still work, they just forget the choice
 const readChoice = () => {
@@ -98,6 +109,127 @@ const start = async () => {
     { passive: true },
   );
 
+  // ---- shapes beside the cards ----
+  const spawner = createSpawner({
+    maxActive: 2,
+    minGapMs: 1800,
+    cooldownMs: { SEC: 6000, TECH: 20000 },
+  });
+  const shapes = [];
+  let nextSide = "right";
+
+  const spawnShape = (card, now) => {
+    const category = card.dataset.category;
+    const side = nextSide;
+    const content = list.getBoundingClientRect();
+    const placement = planPlacement({
+      viewportWidth: innerWidth,
+      contentLeft: content.left,
+      contentRight: content.right,
+      side,
+    });
+    if (!placement) {
+      return;
+    }
+
+    const id = spawner.tryStart(category, now);
+    if (id === null) {
+      return;
+    }
+    nextSide = oppositeSide(side);
+
+    const built = buildShape(SHAPE_BY_CATEGORY[category], color);
+    built.setOpacity(0);
+    scene.add(built.group);
+    shapes.push({
+      id,
+      card,
+      side,
+      placement,
+      built,
+      startedAt: now,
+      leftAt: null,
+      y: null,
+    });
+  };
+
+  const removeShape = (shape) => {
+    scene.remove(shape.built.group);
+    shape.built.dispose();
+    spawner.finish(shape.id);
+    shapes.splice(shapes.indexOf(shape), 1);
+  };
+
+  const updateShapes = (now) => {
+    const upp = unitsPerPixel(innerHeight, FOV, CAMERA_Z);
+
+    [...shapes].forEach((shape) => {
+      const elapsed = now - shape.startedAt;
+      const rect = shape.card.getBoundingClientRect();
+      const onScreen = rect.bottom > 0 && rect.top < innerHeight;
+      if (!onScreen && shape.leftAt === null) {
+        shape.leftAt = elapsed;
+      }
+
+      const envelope = lifeEnvelope(elapsed, SHAPE_DURATION_MS, shape.leftAt);
+      if (
+        elapsed >= SHAPE_DURATION_MS ||
+        (shape.leftAt !== null && envelope === 0)
+      ) {
+        removeShape(shape);
+        return;
+      }
+
+      // the shape follows its card while the page scrolls
+      const targetY = Math.min(
+        Math.max(rect.top + rect.height / 2, 80),
+        innerHeight - 80,
+      );
+      shape.y =
+        shape.y === null ? targetY : shape.y + (targetY - shape.y) * 0.12;
+
+      // it comes in from the edge of the screen and goes back the same way
+      const slide =
+        (1 - easeOutCubic(envelope)) * 140 * (shape.side === "left" ? -1 : 1);
+      const world = screenToWorld(
+        shape.placement.centerX + slide,
+        shape.y,
+        innerWidth,
+        innerHeight,
+        upp,
+      );
+      const scale = (shape.placement.size * upp) / shape.built.height;
+
+      shape.built.group.position.set(world.x, world.y, 0);
+      shape.built.group.scale.setScalar(scale);
+      shape.built.update(elapsed / 1000);
+      shape.built.setOpacity(envelope);
+    });
+  };
+
+  // A card that is almost fully visible calls for its shape
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!enabled || document.hidden) {
+        return;
+      }
+      const now = performance.now();
+      entries
+        .filter((entry) => entry.isIntersecting)
+        .forEach((entry) => spawnShape(entry.target, now));
+    },
+    { threshold: 0.9 },
+  );
+
+  const watchCards = () => {
+    list.querySelectorAll("li[data-category]").forEach((card) => {
+      observer.unobserve(card);
+      observer.observe(card);
+    });
+  };
+  new MutationObserver(watchCards).observe(list, { childList: true });
+  watchCards();
+
   // ---- loop ----
   let rainClock = Math.random() * 100;
   let lastFrame = performance.now();
@@ -124,6 +256,7 @@ const start = async () => {
       scroll: scrollY / innerHeight,
       aspect: camera.aspect,
     });
+    updateShapes(now);
     renderer.render(scene, camera);
   };
 
@@ -147,6 +280,7 @@ const start = async () => {
       run();
     } else {
       stop();
+      [...shapes].forEach(removeShape);
     }
   };
 
@@ -163,7 +297,7 @@ const start = async () => {
   apply();
 
   // for the tests of the real browser and for curious people
-  window.codiceEffects = { rain, scene, camera, renderer };
+  window.codiceEffects = { rain, shapes, spawner, scene, camera, renderer };
 };
 
 start();
