@@ -1,5 +1,6 @@
 const Article = require("../models/Article");
 const { fetchAndSaveAll } = require("../services/newsFetcher");
+const { getScheduleStatus } = require("../services/scheduler");
 const { Op } = require("sequelize");
 
 const isInvalidDate = (value) => {
@@ -46,4 +47,8 @@ const fetchNews = async (req, res) => {
   }
 };
 
-module.exports = { getAllArticles, fetchNews };
+const getSchedule = (req, res) => {
+  res.json(getScheduleStatus());
+};
+
+module.exports = { getAllArticles, fetchNews, getSchedule };

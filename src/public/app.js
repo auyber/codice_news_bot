@@ -1,6 +1,7 @@
 const app = document.querySelector("#app");
 const fetchButton = document.querySelector("#fetch-button");
 const fetchStatus = document.querySelector("#fetch-status");
+const scheduleStatus = document.querySelector("#schedule-status");
 const aiProvider = document.querySelector("#ai-provider");
 const aiStatus = document.querySelector("#ai-status");
 const filterForm = document.querySelector("#filter-form");
@@ -36,6 +37,7 @@ const MAX_SELECTED = 18;
 const MAX_CANDIDATES = 60;
 const SUGGEST_COUNT = 6;
 const MAX_TITLES_SHOWN = 3;
+const SCHEDULE_REFRESH_MS = 60 * 1000;
 const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
 const selectedIds = new Set();
 const articlesById = new Map();
@@ -44,6 +46,8 @@ let shownArticles = [];
 let carouselIds = [];
 // Id of the saved carousel, so "Atualizar slides" replaces it in the history
 let currentCarouselId = null;
+// When the last automatic fetch ran, to notice a new one
+let lastScheduledRun = null;
 let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
@@ -170,11 +174,80 @@ const fetchNewArticles = async () => {
     }
     fetchStatus.textContent = message;
     await loadArticles();
+    loadSchedule();
   } catch (err) {
     console.log("Failed to fetch news:", err);
     fetchStatus.textContent = "Não foi possível buscar notícias.";
   } finally {
     fetchButton.disabled = false;
+  }
+};
+
+const formatClock = (date) =>
+  date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+const describeNextRun = (value) => {
+  const next = new Date(value);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  if (next.toDateString() === new Date().toDateString()) {
+    return `hoje às ${formatClock(next)}`;
+  }
+  if (next.toDateString() === tomorrow.toDateString()) {
+    return `amanhã às ${formatClock(next)}`;
+  }
+  return `${next.toLocaleDateString("pt-BR")} às ${formatClock(next)}`;
+};
+
+const describeLastRun = (lastRun) => {
+  const when = formatDate(lastRun.at);
+  if (lastRun.error) {
+    return `A última busca automática (${when}) falhou.`;
+  }
+
+  let message = `Última busca automática: ${when}, ${lastRun.created} notícias novas.`;
+  if (lastRun.failed.length > 0) {
+    message += ` Feeds com falha: ${lastRun.failed.join(", ")}.`;
+  }
+  return message;
+};
+
+const loadSchedule = async () => {
+  try {
+    const response = await fetch("/api/news/schedule");
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const schedule = await response.json();
+
+    if (!schedule.enabled) {
+      scheduleStatus.textContent =
+        "Busca automática desligada. Para ligar, defina FETCH_TIMES no .env.";
+      return;
+    }
+
+    const parts = [
+      `Busca automática às ${schedule.times.join(", ")}.`,
+      `Próxima: ${describeNextRun(schedule.next)}.`,
+    ];
+    if (schedule.lastRun) {
+      parts.push(describeLastRun(schedule.lastRun));
+    }
+    scheduleStatus.textContent = parts.join(" ");
+
+    // A new automatic fetch brought articles: show them
+    const lastAt = schedule.lastRun?.at ?? null;
+    if (lastAt !== lastScheduledRun) {
+      const isFirstLoad = lastScheduledRun === null;
+      lastScheduledRun = lastAt ?? "";
+      if (!isFirstLoad && lastAt && !isBusy()) {
+        loadArticles();
+      }
+    }
+  } catch (err) {
+    console.log("Failed to load the schedule:", err);
+    scheduleStatus.textContent = "";
   }
 };
 
@@ -639,3 +712,5 @@ clearButton.addEventListener("click", () => {
 loadArticles();
 checkAi();
 loadHistory();
+loadSchedule();
+setInterval(loadSchedule, SCHEDULE_REFRESH_MS);

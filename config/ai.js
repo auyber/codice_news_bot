@@ -1,11 +1,4 @@
-const fs = require("fs");
-const path = require("path");
-
-// Loads the .env file, when it exists, into process.env
-const envPath = path.join(__dirname, "../.env");
-if (fs.existsSync(envPath)) {
-  process.loadEnvFile(envPath);
-}
+require("./env");
 
 module.exports = {
   // "ollama" (default), "claude", "chatgpt" or "none" to turn the AI off
