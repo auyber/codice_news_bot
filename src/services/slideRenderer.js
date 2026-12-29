@@ -28,7 +28,8 @@ const escapeHtml = (text) =>
 const fillTemplate = (html, data) =>
   html.replace(/\{\{(\w+)\}\}/g, (match, key) => escapeHtml(data[key] ?? ""));
 
-const generateSlide = async (templateName, data, fileName) => {
+// The browser is opened once per carousel and shared by all the slides
+const generateSlide = async (browser, templateName, data, fileName) => {
   const templatePath = path.join(TEMPLATES_DIR, `${templateName}.html`);
   const template = fs
     .readFileSync(templatePath, "utf-8")
@@ -38,16 +39,15 @@ const generateSlide = async (templateName, data, fileName) => {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const filePath = path.join(OUTPUT_DIR, fileName);
 
-  const browser = await chromium.launch();
+  const page = await browser.newPage({
+    viewport: { width: 1080, height: 1350 },
+  });
   try {
-    const page = await browser.newPage({
-      viewport: { width: 1080, height: 1350 },
-    });
     await page.setContent(html, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: filePath });
   } finally {
-    await browser.close();
+    await page.close();
   }
 
   return filePath;
@@ -90,24 +90,30 @@ const generateCarousel = async (articles, coverEdits = {}) => {
         ? "A notícia de tecnologia que importou nesta semana."
         : `As ${articles.length} notícias de tecnologia que importaram nesta semana.`,
   };
-  files.push(await generateSlide("cover", cover, "slide-1.png"));
 
-  for (const [index, article] of articles.entries()) {
-    const data = {
-      ...article,
-      number: padNumber(index + 1),
-      theme: index % 4,
+  const browser = await chromium.launch();
+  try {
+    files.push(await generateSlide(browser, "cover", cover, "slide-1.png"));
+
+    for (const [index, article] of articles.entries()) {
+      const data = {
+        ...article,
+        number: padNumber(index + 1),
+        theme: index % 4,
+      };
+      const fileName = `slide-${index + 2}.png`;
+      files.push(await generateSlide(browser, "news", data, fileName));
+    }
+
+    const closing = {
+      logo: readLogo(),
+      closingText: brand.closingText,
     };
-    const fileName = `slide-${index + 2}.png`;
-    files.push(await generateSlide("news", data, fileName));
+    const lastName = `slide-${articles.length + 2}.png`;
+    files.push(await generateSlide(browser, "closing", closing, lastName));
+  } finally {
+    await browser.close();
   }
-
-  const closing = {
-    logo: readLogo(),
-    closingText: brand.closingText,
-  };
-  const lastName = `slide-${articles.length + 2}.png`;
-  files.push(await generateSlide("closing", closing, lastName));
 
   return files;
 };
