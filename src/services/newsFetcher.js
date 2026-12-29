@@ -108,4 +108,11 @@ const fetchAndSaveAll = async () => {
   return { created, failed };
 };
 
-module.exports = { fetchFeed, saveArticles, FEEDS, fetchAndSaveAll };
+module.exports = {
+  findImageUrl,
+  toArticle,
+  fetchFeed,
+  saveArticles,
+  FEEDS,
+  fetchAndSaveAll,
+};

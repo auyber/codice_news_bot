@@ -2,10 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const brand = require("../../config/brand");
+const { OUTPUT_DIR } = require("../../config/paths");
 
 const ROOT_DIR = path.join(__dirname, "../..");
 const TEMPLATES_DIR = path.join(__dirname, "../templates");
-const OUTPUT_DIR = path.join(ROOT_DIR, "output");
 
 const brandStyle = `<style>
   :root {

@@ -2,11 +2,11 @@ const fs = require("fs");
 const path = require("path");
 const archiver = require("archiver");
 const Article = require("../models/Article");
+const { OUTPUT_DIR } = require("../../config/paths");
 const { generateCarousel } = require("../services/slideRenderer");
 
 // Instagram carousels take up to 20 slides: cover + news + closing
 const MAX_ARTICLES = 18;
-const OUTPUT_DIR = path.join(__dirname, "../../output");
 
 const EDITABLE_FIELDS = ["title", "summary", "category", "source", "imageUrl"];
 
