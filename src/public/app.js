@@ -11,6 +11,8 @@ const selectionCount = document.querySelector("#selection-count");
 const generateButton = document.querySelector("#generate-button");
 const generateStatus = document.querySelector("#generate-status");
 const downloadButton = document.querySelector("#download-button");
+const suggestButton = document.querySelector("#suggest-button");
+const suggestStatus = document.querySelector("#suggest-status");
 const slidesSection = document.querySelector("#slides");
 const preview = document.querySelector("#preview");
 const previewImage = document.querySelector("#preview-image");
@@ -29,15 +31,20 @@ const captionStatus = document.querySelector("#caption-status");
 const captionText = document.querySelector("#caption-text");
 
 const MAX_SELECTED = 18;
+const MAX_CANDIDATES = 60;
+const SUGGEST_COUNT = 6;
 const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
 const selectedIds = new Set();
 const articlesById = new Map();
+const suggestionReasons = new Map();
+let shownArticles = [];
 let carouselIds = [];
 let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
 let isImproving = false;
 let isCaptioning = false;
+let isSuggesting = false;
 
 // Blocked while the slides don't show what is written in the fields
 const updateDownloadButton = () => {
@@ -46,11 +53,13 @@ const updateDownloadButton = () => {
 };
 
 // Only one of these jobs runs at a time
-const isBusy = () => isGenerating || isImproving || isCaptioning;
+const isBusy = () =>
+  isGenerating || isImproving || isCaptioning || isSuggesting;
 
 const updateSelection = () => {
   selectionCount.textContent = `Selecionadas: ${selectedIds.size} de ${MAX_SELECTED}`;
   generateButton.disabled = isBusy() || selectedIds.size === 0;
+  suggestButton.disabled = isBusy() || shownArticles.length === 0;
   updateButton.disabled = isBusy();
   improveButton.disabled = isBusy();
   captionButton.disabled = isBusy();
@@ -88,6 +97,14 @@ const createArticleItem = (article) => {
   info.textContent = `${article.source} • ${date}`;
 
   item.append(title, info);
+
+  if (suggestionReasons.has(article.id)) {
+    const reason = document.createElement("p");
+    reason.className = "suggestion-reason";
+    const text = suggestionReasons.get(article.id);
+    reason.textContent = text ? `IA: ${text}` : "Sugerida pela IA.";
+    item.append(reason);
+  }
   return item;
 };
 
@@ -102,6 +119,17 @@ const buildNewsUrl = () => {
   return `/api/news?${params}`;
 };
 
+const renderArticles = () => {
+  if (shownArticles.length === 0) {
+    app.textContent = "Nenhuma notícia encontrada.";
+  } else {
+    const list = document.createElement("ul");
+    list.append(...shownArticles.map(createArticleItem));
+    app.replaceChildren(list);
+  }
+  updateSelection();
+};
+
 const loadArticles = async () => {
   app.textContent = "Carregando notícias...";
 
@@ -112,16 +140,8 @@ const loadArticles = async () => {
     }
     const articles = await response.json();
     articles.forEach((article) => articlesById.set(article.id, article));
-
-    if (articles.length === 0) {
-      app.textContent = "Nenhuma notícia encontrada.";
-      return;
-    }
-
-    const list = document.createElement("ul");
-    list.append(...articles.map(createArticleItem));
-    app.replaceChildren(list);
-    updateSelection();
+    shownArticles = articles;
+    renderArticles();
   } catch (err) {
     console.log("Failed to load articles:", err);
     app.textContent = "Não foi possível carregar as notícias.";
@@ -188,6 +208,59 @@ const checkAi = async (provider) => {
     console.log("Failed to check the AI:", err);
     aiStatus.textContent = "Não foi possível verificar a IA.";
     aiStatus.className = "ai-missing";
+  }
+};
+
+// Asks the AI for the best articles of the list; the server answers with ids
+const requestSuggestions = async (articles) => {
+  const response = await fetch("/api/ai/curate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      provider: aiProvider.value,
+      count: SUGGEST_COUNT,
+      items: articles.map(({ id, title, source }) => ({ id, title, source })),
+    }),
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    const reasons = data.missing ?? [data.details ?? ""];
+    throw new Error([data.error, ...reasons].join(" ").trim());
+  }
+  return data.picks;
+};
+
+// The suggestion replaces the current selection; the user can still adjust it
+const suggestBest = async () => {
+  const candidates = shownArticles.slice(0, MAX_CANDIDATES);
+  isSuggesting = true;
+  updateSelection();
+  suggestStatus.textContent =
+    shownArticles.length > MAX_CANDIDATES
+      ? `Analisando as ${MAX_CANDIDATES} primeiras notícias da lista...`
+      : `Analisando ${candidates.length} notícias...`;
+
+  try {
+    const picks = await requestSuggestions(candidates);
+    selectedIds.clear();
+    suggestionReasons.clear();
+    picks.forEach(({ id, reason }) => {
+      selectedIds.add(id);
+      suggestionReasons.set(id, reason);
+    });
+    renderArticles();
+    const marked =
+      picks.length === 1
+        ? "1 notícia sugerida e marcada."
+        : `${picks.length} notícias sugeridas e marcadas.`;
+    suggestStatus.textContent = `${marked} Ajuste a seleção se quiser e clique em "Gerar carrossel".`;
+  } catch (err) {
+    console.log("Failed to suggest the best articles:", err);
+    suggestStatus.textContent = `Não foi possível sugerir as melhores. ${err.message}`;
+  } finally {
+    isSuggesting = false;
+    updateSelection();
   }
 };
 
@@ -479,6 +552,7 @@ const downloadSlides = () => {
 
 fetchButton.addEventListener("click", fetchNewArticles);
 aiProvider.addEventListener("change", () => checkAi(aiProvider.value));
+suggestButton.addEventListener("click", suggestBest);
 generateButton.addEventListener("click", generateCarousel);
 downloadButton.addEventListener("click", downloadSlides);
 improveButton.addEventListener("click", improveTexts);

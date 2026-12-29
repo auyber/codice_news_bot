@@ -32,6 +32,11 @@ ul {
   padding: 0;
 }
 
+.suggestion-reason {
+  color: #1a7f37;
+  font-style: italic;
+}
+
 #slides {
   display: flex;
   flex-wrap: wrap;
