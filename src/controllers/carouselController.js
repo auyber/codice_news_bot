@@ -4,6 +4,11 @@ const archiver = require("archiver");
 const Article = require("../models/Article");
 const { OUTPUT_DIR } = require("../../config/paths");
 const { generateCarousel } = require("../services/slideRenderer");
+const {
+  saveCarousel,
+  listCarousels,
+  getSlideFiles,
+} = require("../services/history");
 
 // Instagram carousels take up to 20 slides: cover + news + closing
 const MAX_ARTICLES = 18;
@@ -28,7 +33,7 @@ const applyEdit = (article, edit) => {
 
 const generate = async (req, res) => {
   try {
-    const { articleIds, edits = {}, cover } = req.body;
+    const { articleIds, edits = {}, cover, carouselId } = req.body;
 
     if (
       !Array.isArray(articleIds) ||
@@ -60,10 +65,32 @@ const generate = async (req, res) => {
     const files = await generateCarousel(articles, cover);
     const slides = files.map((file) => `/output/${path.basename(file)}`);
 
-    res.json({ slides });
+    // carouselId makes "update slides" replace the saved carousel
+    const saved = await saveCarousel({
+      carouselId: Number.isInteger(carouselId) ? carouselId : null,
+      files,
+      articles,
+      cover,
+    });
+
+    res.json({ id: saved.id, slides });
   } catch (err) {
     res.status(500).json({ error: "Failed to generate carousel" });
   }
+};
+
+// Sends the files as a ZIP; two digits keep slide 10 after slide 9
+const sendZip = (res, files, name) => {
+  res.attachment(`${name}.zip`);
+
+  const archive = archiver("zip");
+  archive.on("error", () => res.destroy());
+  archive.pipe(res);
+  files.forEach((file, index) => {
+    const number = String(index + 1).padStart(2, "0");
+    archive.file(file, { name: `slide-${number}.png` });
+  });
+  archive.finalize();
 };
 
 // The output folder can keep old slides, so only the last generated ones are zipped
@@ -83,19 +110,32 @@ const download = (req, res) => {
     return res.status(404).json({ error: "Slides not found." });
   }
 
-  // "sv-SE" writes the date as YYYY-MM-DD
-  const date = new Date().toLocaleDateString("sv-SE");
-  res.attachment(`carrossel-${date}.zip`);
-
-  const archive = archiver("zip");
-  archive.on("error", () => res.destroy());
-  archive.pipe(res);
-  files.forEach((file, index) => {
-    // two digits keep slide 10 after slide 9
-    const number = String(index + 1).padStart(2, "0");
-    archive.file(file, { name: `slide-${number}.png` });
-  });
-  archive.finalize();
+  sendZip(res, files, `carrossel-${new Date().toLocaleDateString("sv-SE")}`);
 };
 
-module.exports = { generate, download };
+const history = async (req, res) => {
+  try {
+    res.json(await listCarousels());
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load the history." });
+  }
+};
+
+const downloadHistory = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ error: "Invalid carousel id." });
+  }
+
+  try {
+    const files = await getSlideFiles(id);
+    if (!files) {
+      return res.status(404).json({ error: "Carousel not found." });
+    }
+    sendZip(res, files, `carrossel-${id}`);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to download the carousel." });
+  }
+};
+
+module.exports = { generate, download, history, downloadHistory };

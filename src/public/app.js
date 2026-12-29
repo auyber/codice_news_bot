@@ -29,16 +29,21 @@ const captionButton = document.querySelector("#caption-button");
 const copyButton = document.querySelector("#copy-button");
 const captionStatus = document.querySelector("#caption-status");
 const captionText = document.querySelector("#caption-text");
+const historyStatus = document.querySelector("#history-status");
+const historyList = document.querySelector("#history-list");
 
 const MAX_SELECTED = 18;
 const MAX_CANDIDATES = 60;
 const SUGGEST_COUNT = 6;
+const MAX_TITLES_SHOWN = 3;
 const CATEGORIES = ["IA", "DEV", "TECH", "TOOLS", "SEC", "WEB", "NEWS"];
 const selectedIds = new Set();
 const articlesById = new Map();
 const suggestionReasons = new Map();
 let shownArticles = [];
 let carouselIds = [];
+// Id of the saved carousel, so "Atualizar slides" replaces it in the history
+let currentCarouselId = null;
 let slideCount = 0;
 let hasPendingChanges = false;
 let isGenerating = false;
@@ -487,6 +492,58 @@ const copyCaption = async () => {
   }
 };
 
+const formatDate = (value) =>
+  new Date(value).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+
+const createHistoryItem = (carousel) => {
+  const item = document.createElement("li");
+
+  const thumbnail = document.createElement("img");
+  thumbnail.src = `/output/history/${carousel.id}/slide-1.png`;
+  thumbnail.alt = `Capa da edição ${carousel.edition}`;
+  thumbnail.loading = "lazy";
+
+  const title = document.createElement("strong");
+  title.textContent = `Edição ${carousel.edition} · ${carousel.period}`;
+
+  const details = document.createElement("span");
+  details.textContent = `${formatDate(carousel.updatedAt)} · ${carousel.slideCount} slides`;
+
+  const shown = carousel.titles.slice(0, MAX_TITLES_SHOWN).join(" · ");
+  const hidden = carousel.titles.length - MAX_TITLES_SHOWN;
+  const titles = document.createElement("small");
+  titles.textContent = hidden > 0 ? `${shown} · e mais ${hidden}` : shown;
+
+  const link = document.createElement("a");
+  link.href = `/api/carousel/history/${carousel.id}/download`;
+  link.textContent = "Baixar ZIP";
+
+  const text = document.createElement("div");
+  text.append(title, details, titles, link);
+  item.append(thumbnail, text);
+  return item;
+};
+
+const loadHistory = async () => {
+  try {
+    const response = await fetch("/api/carousel/history");
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const carousels = await response.json();
+
+    historyStatus.textContent =
+      carousels.length === 0 ? "Nenhum carrossel gerado ainda." : "";
+    historyList.replaceChildren(...carousels.map(createHistoryItem));
+  } catch (err) {
+    console.log("Failed to load the history:", err);
+    historyStatus.textContent = "Não foi possível carregar o histórico.";
+  }
+};
+
 // Returns true when the slides were generated
 const requestSlides = async (body) => {
   isGenerating = true;
@@ -499,16 +556,18 @@ const requestSlides = async (body) => {
     const response = await fetch("/api/carousel/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, carouselId: currentCarouselId }),
     });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    const { slides } = await response.json();
+    const { id, slides } = await response.json();
 
+    currentCarouselId = id;
     showSlides(slides);
     slideCount = slides.length;
     generateStatus.textContent = `${slides.length} slides gerados.`;
+    loadHistory();
     return true;
   } catch (err) {
     console.log("Failed to generate carousel:", err);
@@ -525,6 +584,8 @@ const generateCarousel = async () => {
   const articleIds = [...selectedIds];
   editor.hidden = true;
   captionSection.hidden = true;
+  // a new carousel, not an update of the one on the screen
+  currentCarouselId = null;
 
   if (await requestSlides({ articleIds, cover: readCover() })) {
     carouselIds = articleIds;
@@ -577,3 +638,4 @@ clearButton.addEventListener("click", () => {
 
 loadArticles();
 checkAi();
+loadHistory();

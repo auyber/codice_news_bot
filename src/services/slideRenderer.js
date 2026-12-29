@@ -118,4 +118,9 @@ const generateCarousel = async (articles, coverEdits = {}) => {
   return files;
 };
 
-module.exports = { fillTemplate, generateSlide, generateCarousel };
+module.exports = {
+  fillTemplate,
+  generateSlide,
+  generateCarousel,
+  getWeekRange,
+};

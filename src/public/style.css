@@ -111,3 +111,35 @@ ul {
   padding: 6px;
   width: 100%;
 }
+
+#history-section {
+  margin-top: 24px;
+}
+
+#history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#history-list li {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+}
+
+#history-list img {
+  border-radius: 4px;
+  height: 96px;
+  object-fit: cover;
+  width: 96px;
+}
+
+#history-list div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
