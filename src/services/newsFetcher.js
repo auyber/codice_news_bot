@@ -1,6 +1,7 @@
 const Parser = require("rss-parser");
 const Article = require("../models/Article");
 const FEEDS = require("../../config/feeds");
+const { makeSummary } = require("./summary");
 
 const parser = new Parser({
   // A slow feed should not hold the others
@@ -16,20 +17,6 @@ const parser = new Parser({
     ],
   },
 });
-
-const cleanSummary = (text, title) => {
-  if (!text) {
-    return "";
-  }
-
-  let summary = text.trim();
-
-  if (title && summary.endsWith(title)) {
-    summary = summary.slice(0, -title.length);
-  }
-
-  return summary.replace(/\s+/g, " ").trim();
-};
 
 // Each feed sends the image in a different field, so we try them in order
 const findImageUrl = (item) => {
@@ -57,7 +44,7 @@ const toArticle = (item, feed) => {
     guid: item.guid || item.id || item.link,
     title: item.title,
     link: item.link,
-    summary: cleanSummary(item.contentSnippet, item.title),
+    summary: makeSummary(item.contentSnippet, item.title),
     source: feed.name,
     category: feed.category,
     publishedAt: item.isoDate,
@@ -81,8 +68,17 @@ const saveArticles = async (articles) => {
 
     if (wasCreated) {
       created++;
-    } else if (saved.imageUrl !== article.imageUrl) {
-      await saved.update({ imageUrl: article.imageUrl });
+    } else {
+      // Keeps the saved news up to date with what the feed says now
+      const changes = {};
+      for (const field of ["imageUrl", "summary"]) {
+        if (saved[field] !== article[field]) {
+          changes[field] = article[field];
+        }
+      }
+      if (Object.keys(changes).length > 0) {
+        await saved.update(changes);
+      }
     }
   }
 
