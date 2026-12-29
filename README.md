@@ -5,8 +5,8 @@
 Ferramenta pra gerar carrosséis de notícias de tecnologia prontos pro Instagram:
 busca notícias em feeds RSS, permite filtrar por data, você escolhe de 1 a 18 e
 ela gera os slides em PNG (capa, notícias e fechamento) no template
-**Tech News da Semana**. Dá pra revisar os textos, atualizar as imagens e baixar
-tudo em ZIP. Opcionalmente, uma IA ajuda a escolher as notícias, melhorar os
+**Tech News da Semana**. Dá pra revisar os textos, atualizar as imagens, baixar
+tudo em ZIP e rever os carrosséis antigos no histórico. Opcionalmente, uma IA ajuda a escolher as notícias, melhorar os
 textos e escrever a legenda do post.
 
 Não é uma ferramenta amarrada a um perfil específico: o template é o padrão pra
@@ -17,27 +17,33 @@ exemplo.
 
 ## O fluxo
 
-1. O backend busca notícias de tecnologia em feeds RSS
+1. O backend busca notícias de tecnologia em feeds RSS (na hora que você pedir ou
+   nos horários que você definir)
 2. O painel web lista o que foi encontrado, com filtro por data
 3. Você seleciona de 1 a 18 notícias (ou pede para a IA sugerir as melhores)
 4. O sistema gera os slides: capa, uma lâmina por notícia e fechamento
 5. Você amplia a prévia, ajusta os textos (a IA pode melhorar) e atualiza os slides
 6. Gera a legenda do post com a IA, se quiser
-7. Baixa o ZIP e posta manualmente no Instagram
+7. Baixa o ZIP e posta manualmente no Instagram. O carrossel fica salvo no histórico
 
 ## Status atual
 
-As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)** e
-**3 (Painel)** foram concluídas, e a **Milestone 4 (Melhorias)** está em andamento.
-O que já funciona hoje:
+As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)**,
+**3 (Painel)** e **4 (Melhorias)** foram concluídas. O que funciona hoje:
 
 ### Notícias
 
-- Leitura de 3 feeds RSS (TabNews, Tecnoblog e Ars Technica) com o `rss-parser`
-- Resumo limpo: espaços e quebras de linha sobrando são removidos, e o título
-  repetido no fim do resumo (como no Tecnoblog) é cortado
-- Categoria fixa por feed (`DEV` para o TabNews e `TECH` para o Tecnoblog e a Ars
-  Technica)
+- Leitura de 8 feeds RSS com o `rss-parser`: TabNews, Tecnoblog, MeioBit,
+  Canaltech, TecMundo, Ars Technica, The Verge e TechCrunch. Eles são lidos ao
+  mesmo tempo, e um feed que falha não atrapalha os outros: o painel mostra quais
+  falharam. A lista fica em `config/feeds.js`, então para trocar ou acrescentar uma
+  fonte basta copiar uma linha. Os endereços dos feeds são os do projeto original,
+  e um feed pode mudar de endereço com o tempo
+- Resumo em frases completas: o texto é limpo (espaços sobrando, título repetido no
+  fim, "Leia mais" e o "The post ... appeared first on ..." de alguns feeds saem) e
+  cortado só no fim de uma frase, com até 220 caracteres. Se nenhuma frase cabe,
+  corta na última palavra e coloca reticências
+- Categoria fixa por feed (`DEV` para o TabNews e `TECH` para os demais)
 - Imagem da notícia: procurada no `enclosure`, no `media:content`, no
   `media:thumbnail` e, por último, na primeira imagem do texto do post, ignorando
   logos e ícones do tema do site. Os posts do TabNews costumam não ter imagem
@@ -63,6 +69,26 @@ O que já funciona hoje:
   1080x1350 na pasta `output/` (que não vai para o Git)
 - Slide de notícia sem imagem (ou com imagem que não carrega) é gerado sem o
   quadro da foto
+- O navegador é aberto uma vez só por carrossel e reaproveitado em todos os slides,
+  em vez de abrir um por slide
+
+### Histórico
+
+- Cada carrossel gerado é salvo (edição, período, quantidade de slides, os textos
+  das notícias e uma cópia dos PNGs em `output/history/`)
+- "Atualizar slides" regrava o mesmo carrossel; só um novo "Gerar carrossel" cria
+  outro registro
+- A seção **Histórico de carrosséis**, no painel, mostra a capa, a data, as
+  primeiras notícias e um link para baixar o ZIP de cada um
+
+### Busca agendada
+
+- Com `FETCH_TIMES` no `.env` (por exemplo `08:00,18:00`), o servidor busca as
+  notícias sozinho nesses horários, enquanto estiver aberto. Se o computador estiver
+  desligado ou o servidor fechado na hora, aquela busca não acontece
+- O painel mostra os horários, a próxima busca e o resultado da última, e atualiza a
+  lista quando uma busca automática traz notícias
+- Sem `FETCH_TIMES`, a busca automática fica desligada
 
 ### IA (opcional)
 
@@ -77,8 +103,9 @@ O que já funciona hoje:
 
 Veja como configurar em [Configurando a IA](#configurando-a-ia).
 
-O que ainda **não** existe: histórico de carrosséis, busca automática agendada,
-mais fontes de notícias, testes automatizados e deploy.
+O que ainda **não** existe: deploy (o projeto roda só no seu computador) e login. O
+painel foi pensado para uso pessoal, então não deve ficar aberto na internet sem
+uma proteção.
 
 ## Stack
 
@@ -90,6 +117,7 @@ mais fontes de notícias, testes automatizados e deploy.
 - **Ollama, Claude ou ChatGPT** (opcional): IA para sugerir, melhorar e legendar.
   As chamadas usam o `fetch` do próprio Node, sem biblioteca extra
 - **HTML, CSS e JavaScript puro**: painel web e templates dos slides
+- **Teste automatizado do próprio Node** (`node --test`), sem biblioteca extra
 
 ## Como rodar
 
@@ -116,22 +144,41 @@ a geração de imagem falhar com o erro `error while loading shared libraries`, 
 A IA é opcional. Com o Ollama instalado, ela já funciona sem configurar nada. Para
 usar o Claude ou o ChatGPT, veja [Configurando a IA](#configurando-a-ia).
 
+### Testes
+
+```bash
+npm test
+```
+
+São testes automatizados (`tests/`) que rodam em segundos, sem internet, sem abrir
+o navegador e sem mexer no seu banco, na pasta `output/` ou no `.env`: os feeds, as
+IAs e o Playwright são simulados. Eles cobrem a limpeza dos resumos, a leitura dos
+feeds, a camada de IA com os três provedores, a geração dos slides, o histórico, o
+agendador e as rotas da API. O que **não** é testado de forma automática é o painel
+(o HTML e o JavaScript do navegador): ele é conferido na mão.
+
+Para formatar o código antes de commitar: `npm run lint:fix` (e `npm run lint:check`
+só confere).
+
 **No ar:** ainda não publicado.
 
 ## Endpoints
 
-| Método | Rota                             | O que faz                                                                                                                          |
-| ------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                              | Abre o painel web                                                                                                                  |
-| `GET`  | `/api/news`                      | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`    |
-| `POST` | `/api/news/fetch`                | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                         |
-| `POST` | `/api/carousel/generate`         | Gera os slides das notícias enviadas e responde `{ "slides": ["/output/slide-1.png", ...] }`                                       |
-| `GET`  | `/api/carousel/download?total=N` | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                    |
-| `GET`  | `/output/slide-N.png`            | Entrega a imagem de um slide já gerado                                                                                             |
-| `GET`  | `/api/ai/status`                 | Diz se a IA está pronta: `{ "provider", "enabled", "ready", "missing" }`. Aceita `?provider=ollama`, `claude`, `chatgpt` ou `none` |
-| `POST` | `/api/ai/curate`                 | Escolhe as melhores notícias de uma lista. Responde `{ "picks": [{ "id", "reason" }] }`                                            |
-| `POST` | `/api/ai/rewrite`                | Traduz e reescreve título e resumo. Responde `{ "improved": [...], "failed": [...] }`                                              |
-| `POST` | `/api/ai/caption`                | Escreve a legenda do post. Responde `{ "caption", "hashtags" }`                                                                    |
+| Método | Rota                                 | O que faz                                                                                                                          |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                                  | Abre o painel web                                                                                                                  |
+| `GET`  | `/api/news`                          | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`    |
+| `POST` | `/api/news/fetch`                    | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                         |
+| `GET`  | `/api/news/schedule`                 | Estado da busca agendada: `{ "enabled", "times", "next", "running", "lastRun" }`                                                   |
+| `POST` | `/api/carousel/generate`             | Gera os slides das notícias enviadas, salva no histórico e responde `{ "id", "slides": ["/output/slide-1.png", ...] }`             |
+| `GET`  | `/api/carousel/download?total=N`     | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                    |
+| `GET`  | `/api/carousel/history`              | Lista os carrosséis salvos (os 50 mais novos), do mais novo para o mais antigo                                                     |
+| `GET`  | `/api/carousel/history/:id/download` | Baixa o ZIP de um carrossel do histórico                                                                                           |
+| `GET`  | `/output/slide-N.png`                | Entrega a imagem de um slide já gerado                                                                                             |
+| `GET`  | `/api/ai/status`                     | Diz se a IA está pronta: `{ "provider", "enabled", "ready", "missing" }`. Aceita `?provider=ollama`, `claude`, `chatgpt` ou `none` |
+| `POST` | `/api/ai/curate`                     | Escolhe as melhores notícias de uma lista. Responde `{ "picks": [{ "id", "reason" }] }`                                            |
+| `POST` | `/api/ai/rewrite`                    | Traduz e reescreve título e resumo. Responde `{ "improved": [...], "failed": [...] }`                                              |
+| `POST` | `/api/ai/caption`                    | Escreve a legenda do post. Responde `{ "caption", "hashtags" }`                                                                    |
 
 O corpo do `POST /api/carousel/generate`:
 
@@ -140,6 +187,7 @@ O corpo do `POST /api/carousel/generate`:
 | `articleIds` | Obrigatório. De 1 a 18 ids, na ordem em que aparecem no carrossel                                  |
 | `edits`      | Opcional. Textos alterados por id: `title`, `summary`, `category`, `source` e `imageUrl`           |
 | `cover`      | Opcional. `edition` e `period` da capa. Vazios, usam a edição do `brand.js` e a semana (seg a sex) |
+| `carouselId` | Opcional. Id de um carrossel já salvo: ele é regravado em vez de criar outro registro              |
 
 Ele responde `400` para quantidade de ids inválida, título vazio ou endereço de
 imagem que não começa com `http`, e `404` se algum id não existir.
@@ -173,7 +221,8 @@ curl -X POST http://localhost:3000/api/carousel/generate \
 curl -o carrossel.zip "http://localhost:3000/api/carousel/download?total=5"
 ```
 
-Gerar de novo substitui os arquivos anteriores.
+Gerar de novo substitui os arquivos de `output/slide-N.png`; as cópias do histórico
+ficam guardadas.
 
 ## Personalizando a marca
 
@@ -252,15 +301,17 @@ real.
 
 ### Variáveis do `.env`
 
-| Variável            | Padrão                   | Para que serve                                             |
-| ------------------- | ------------------------ | ---------------------------------------------------------- |
-| `AI_PROVIDER`       | `ollama`                 | Provedor ao abrir: `ollama`, `claude`, `chatgpt` ou `none` |
-| `OLLAMA_HOST`       | `http://localhost:11434` | Endereço do Ollama                                         |
-| `OLLAMA_MODEL`      | `llama3.1`               | Modelo do Ollama                                           |
-| `ANTHROPIC_API_KEY` | vazio                    | Chave da API da Anthropic (Claude)                         |
-| `CLAUDE_MODEL`      | `claude-haiku-5-5`       | Modelo do Claude                                           |
-| `OPENAI_API_KEY`    | vazio                    | Chave da API da OpenAI (ChatGPT)                           |
-| `OPENAI_MODEL`      | `gpt-4o-mini`            | Modelo do ChatGPT                                          |
+| Variável            | Padrão                   | Para que serve                                                           |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------ |
+| `AI_PROVIDER`       | `ollama`                 | Provedor ao abrir: `ollama`, `claude`, `chatgpt` ou `none`               |
+| `OLLAMA_HOST`       | `http://localhost:11434` | Endereço do Ollama                                                       |
+| `OLLAMA_MODEL`      | `llama3.1`               | Modelo do Ollama                                                         |
+| `ANTHROPIC_API_KEY` | vazio                    | Chave da API da Anthropic (Claude)                                       |
+| `CLAUDE_MODEL`      | `claude-haiku-5-5`       | Modelo do Claude                                                         |
+| `OPENAI_API_KEY`    | vazio                    | Chave da API da OpenAI (ChatGPT)                                         |
+| `OPENAI_MODEL`      | `gpt-4o-mini`            | Modelo do ChatGPT                                                        |
+| `FETCH_TIMES`       | vazio                    | Horários da busca automática, como `08:00,18:00`. Vazio ou `off` desliga |
+| `TZ`                | do computador            | Fuso dos horários da busca automática, como `America/Sao_Paulo`          |
 
 Os modelos padrão do Claude e do ChatGPT são pequenos e baratos. Se o provedor
 aposentar algum deles, basta colocar o nome de outro modelo na variável.
@@ -268,21 +319,30 @@ aposentar algum deles, basta colocar o nome de outro modelo na variável.
 ## Estrutura do projeto
 
 ```
-index.js                         # cria o servidor e monta as rotas
-.env.example                     # modelo do .env (provedor de IA e chaves)
+index.js                         # liga o servidor, o banco e a busca agendada
+.env.example                     # modelo do .env (IA, chaves e horários da busca)
 config/brand.js                  # nome, @, edição, logo, cor e texto final
-config/ai.js                     # provedor de IA, modelos e chaves (lidos do .env)
+config/feeds.js                  # fontes de notícias (feeds RSS)
+config/ai.js                     # provedor de IA, modelos e chaves
+config/schedule.js               # horários da busca automática
+config/env.js                    # carrega o .env
+config/paths.js                  # pasta onde os slides são salvos
 src/
+  app.js                         # monta o Express (sem ligar o servidor)
   database.js                    # conexão com o SQLite (Sequelize)
-  models/Article.js              # tabela articles
+  models/                        # tabelas: Article e Carousel (histórico)
   routes/                        # endereços da API (news, carousel, ai)
   controllers/                   # o que cada rota faz (news, carousel e ai)
   services/newsFetcher.js        # lê os feeds RSS e salva as notícias
+  services/summary.js            # limpa e corta os resumos em frases completas
   services/slideRenderer.js      # preenche os templates e gera os PNGs
+  services/history.js            # salva e lista os carrosséis gerados
+  services/scheduler.js          # roda a busca nos horários definidos
   services/ai.js                 # fala com o Ollama, o Claude e o ChatGPT
   templates/                     # HTML/CSS dos slides (cover, news e closing)
   public/                        # painel web (HTML, CSS e JavaScript)
-output/                          # PNGs gerados (fora do Git)
+tests/                           # testes automatizados (npm test)
+output/                          # PNGs gerados e histórico (fora do Git)
 ```
 
 O caminho de um pedido é: **rota → controller → service/model**. A rota só liga o
@@ -297,7 +357,7 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
 - [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
 - [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
-- [ ] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, testes automatizados, histórico de carrosséis e busca automática agendada
+- [x] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, navegador reaproveitado, testes automatizados, histórico de carrosséis e busca automática agendada
 
 ## Uso de IA neste projeto
 
@@ -308,9 +368,10 @@ Anthropic). Para deixar claro como ela entrou:
   milestones e issues, acompanhou o andamento e escreveu e atualizou este README.
 - **Aulas:** ele também me ajudou a criar aulas em vídeo explicando o código, a
   partir do próprio projeto, para reforçar o aprendizado.
-- **Modo de IA e painel:** a integração com a IA (provedores, rotas `/api/ai` e os
-  botões do painel) e o front-end do painel nessa fase foram implementados com o
-  Claude, para ganhar velocidade. Eu defini o que construir, escolhi as decisões
+- **Modo de IA, painel e Milestone 4:** a integração com a IA (provedores, rotas
+  `/api/ai` e os botões do painel), o front-end do painel nessa fase e o restante
+  das melhorias da Milestone 4 (mais fontes, resumos, testes, histórico e busca
+  agendada) foram implementados com o Claude, para ganhar velocidade. Eu defini o que construir, escolhi as decisões
   (Ollama como padrão, chaves só no `.env`, aviso do que falta), testei no
   navegador, revisei e fiz os commits.
 
