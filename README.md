@@ -29,7 +29,7 @@ exemplo.
 ## Status atual
 
 As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)**,
-**3 (Painel)** e **4 (Melhorias)** foram concluídas. O que funciona hoje:
+**3 (Painel)**, **4 (Melhorias)** e **5 (Visual)** foram concluídas. O que funciona hoje:
 
 ### Notícias
 
@@ -90,6 +90,26 @@ As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)**,
   lista quando uma busca automática traz notícias
 - Sem `FETCH_TIMES`, a busca automática fica desligada
 
+### Visual
+
+- Painel em tema escuro, com a cor de destaque da marca (`accentColor` do
+  `config/brand.js`, entregue ao painel pela rota `/api/brand`) e a categoria de
+  cada notícia em uma etiqueta
+- Fundo 3D feito com [Three.js](https://threejs.org/): uma chuva de letras e
+  símbolos em profundidade que cai mais rápido enquanto a página rola e se mexe
+  de leve com o mouse
+- Formas 3D nas laterais da lista: quando uma notícia aparece inteira na tela,
+  surge uma forma da categoria dela, acompanha a notícia e some em seguida. SEC é
+  um hacker encapuzado com notebook e escudo; IA é uma rede de pontos; DEV é
+  `</>`; WEB é um globo; TOOLS é uma engrenagem; TECH é um chip. NEWS não tem
+  forma. No máximo duas aparecem ao mesmo tempo, com intervalo entre elas
+- Botão **Efeitos 3D** para ligar e desligar, com a escolha guardada no navegador.
+  Os efeitos começam desligados para quem pede "reduzir movimento" no sistema,
+  não aparecem sem WebGL, pausam quando a aba fica escondida e, em telas
+  estreitas (sem espaço nas laterais), mostram só a chuva
+- A biblioteca `three` é servida pelo próprio servidor (`/vendor/three/`), então
+  funciona sem internet
+
 ### IA (opcional)
 
 - Três provedores, escolhidos no painel: **Ollama** (padrão, roda no seu
@@ -117,6 +137,7 @@ uma proteção.
 - **Ollama, Claude ou ChatGPT** (opcional): IA para sugerir, melhorar e legendar.
   As chamadas usam o `fetch` do próprio Node, sem biblioteca extra
 - **HTML, CSS e JavaScript puro**: painel web e templates dos slides
+- **Three.js**: fundo e formas 3D do painel (instalado pelo npm, sem CDN)
 - **Teste automatizado do próprio Node** (`node --test`), sem biblioteca extra
 
 ## Como rodar
@@ -154,8 +175,11 @@ São testes automatizados (`tests/`) que rodam em segundos, sem internet, sem ab
 o navegador e sem mexer no seu banco, na pasta `output/` ou no `.env`: os feeds, as
 IAs e o Playwright são simulados. Eles cobrem a limpeza dos resumos, a leitura dos
 feeds, a camada de IA com os três provedores, a geração dos slides, o histórico, o
-agendador e as rotas da API. O que **não** é testado de forma automática é o painel
-(o HTML e o JavaScript do navegador): ele é conferido na mão.
+agendador e as rotas da API. Do painel, só as regras dos efeitos 3D (cores, posição
+das formas, tempo de vida e limite de formas na tela, em `src/public/effects/logic.mjs`)
+e os arquivos servidos são testados. O que **não** é testado de forma automática é o
+que aparece na tela (o HTML, o JavaScript e o desenho 3D no navegador): isso é
+conferido na mão.
 
 Para formatar o código antes de commitar: `npm run lint:fix` (e `npm run lint:check`
 só confere).
@@ -174,6 +198,7 @@ só confere).
 | `GET`  | `/api/carousel/download?total=N`     | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                    |
 | `GET`  | `/api/carousel/history`              | Lista os carrosséis salvos (os 50 mais novos), do mais novo para o mais antigo                                                     |
 | `GET`  | `/api/carousel/history/:id/download` | Baixa o ZIP de um carrossel do histórico                                                                                           |
+| `GET`  | `/api/brand`                         | Dados da marca para o painel: `{ "name", "handle", "accentColor" }`                                                                |
 | `GET`  | `/output/slide-N.png`                | Entrega a imagem de um slide já gerado                                                                                             |
 | `GET`  | `/api/ai/status`                     | Diz se a IA está pronta: `{ "provider", "enabled", "ready", "missing" }`. Aceita `?provider=ollama`, `claude`, `chatgpt` ou `none` |
 | `POST` | `/api/ai/curate`                     | Escolhe as melhores notícias de uma lista. Responde `{ "picks": [{ "id", "reason" }] }`                                            |
@@ -331,7 +356,7 @@ src/
   app.js                         # monta o Express (sem ligar o servidor)
   database.js                    # conexão com o SQLite (Sequelize)
   models/                        # tabelas: Article e Carousel (histórico)
-  routes/                        # endereços da API (news, carousel, ai)
+  routes/                        # endereços da API (news, carousel, ai, brand)
   controllers/                   # o que cada rota faz (news, carousel e ai)
   services/newsFetcher.js        # lê os feeds RSS e salva as notícias
   services/summary.js            # limpa e corta os resumos em frases completas
@@ -341,6 +366,7 @@ src/
   services/ai.js                 # fala com o Ollama, o Claude e o ChatGPT
   templates/                     # HTML/CSS dos slides (cover, news e closing)
   public/                        # painel web (HTML, CSS e JavaScript)
+  public/effects/                # efeitos 3D: chuva de letras, formas e regras (Three.js)
 tests/                           # testes automatizados (npm test)
 output/                          # PNGs gerados e histórico (fora do Git)
 ```
@@ -358,6 +384,7 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
 - [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
 - [x] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, navegador reaproveitado, testes automatizados, histórico de carrosséis e busca automática agendada
+- [x] **Milestone 5: Visual** — painel em tema escuro com a cor da marca, fundo 3D com chuva de letras que reage ao scroll e formas 3D por categoria (com um hacker para SEC)
 
 ## Uso de IA neste projeto
 
@@ -374,6 +401,11 @@ Anthropic). Para deixar claro como ela entrou:
   agendada) foram implementados com o Claude, para ganhar velocidade. Eu defini o que construir, escolhi as decisões
   (Ollama como padrão, chaves só no `.env`, aviso do que falta), testei no
   navegador, revisei e fiz os commits.
+- **Visual e Milestone 5:** o tema escuro e os efeitos 3D (chuva de letras, formas
+  por categoria e o hacker) foram criados com o Claude, a partir da minha ideia de
+  um painel mais interativo e bonito, com cor da marca, sem poluir. Eu escolhi a
+  técnica (Three.js), as categorias com forma, testei no meu navegador e ajustei
+  o que não ficou bom.
 
 ---
 
