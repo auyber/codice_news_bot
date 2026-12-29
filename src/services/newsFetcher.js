@@ -1,7 +1,10 @@
 const Parser = require("rss-parser");
 const Article = require("../models/Article");
+const FEEDS = require("../../config/feeds");
 
 const parser = new Parser({
+  // A slow feed should not hold the others
+  timeout: 15000,
   headers: {
     "User-Agent":
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -13,20 +16,6 @@ const parser = new Parser({
     ],
   },
 });
-
-const FEEDS = [
-  {
-    name: "TabNews",
-    url: "https://www.tabnews.com.br/recentes/rss",
-    category: "DEV",
-  },
-  { name: "Tecnoblog", url: "https://tecnoblog.net/feed/", category: "TECH" },
-  {
-    name: "Ars Technica",
-    url: "https://feeds.arstechnica.com/arstechnica/index",
-    category: "TECH",
-  },
-];
 
 const cleanSummary = (text, title) => {
   if (!text) {
@@ -100,14 +89,20 @@ const saveArticles = async (articles) => {
   return created;
 };
 
+// Feeds are read at the same time, but saved one by one
 const fetchAndSaveAll = async () => {
   let created = 0;
   const failed = [];
 
-  for (const feed of FEEDS) {
+  const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+
+  for (const [index, result] of results.entries()) {
+    const feed = FEEDS[index];
     try {
-      const articles = await fetchFeed(feed);
-      created += await saveArticles(articles);
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+      created += await saveArticles(result.value);
     } catch (err) {
       console.log(`Failed to fetch ${feed.name}:`, err.message);
       failed.push(feed.name);
