@@ -85,12 +85,30 @@ button:focus-visible {
   outline-offset: 1px;
 }
 
+/* the 3D background (effects/index.mjs): behind everything, never clickable */
+#effects-canvas {
+  height: 100vh;
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  width: 100vw;
+  z-index: -1;
+}
+
+#effects-canvas[hidden] {
+  display: none;
+}
+
 #ai-bar {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px 0;
+}
+
+#effects-toggle {
+  margin-left: auto;
 }
 
 .ai-ready {

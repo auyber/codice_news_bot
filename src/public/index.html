@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Codice News Bot</title>
     <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three/three.module.js" } }
+    </script>
   </head>
   <body>
     <h1>Codice News Bot</h1>
@@ -21,6 +24,7 @@
         <option value="none">Desligada</option>
       </select>
       <span id="ai-status"></span>
+      <button id="effects-toggle" type="button" hidden>Efeitos 3D</button>
     </section>
 
     <form id="filter-form">
@@ -89,5 +93,6 @@
       <img id="preview-image" alt="" />
     </dialog>
     <script src="app.js"></script>
+    <script type="module" src="effects/index.mjs"></script>
   </body>
 </html>
