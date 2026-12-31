@@ -1,412 +1,564 @@
 # Codice News Bot
 
-> 🚧 **Em desenvolvimento** — projeto de estudo (Node.js/Express/Sequelize), construído aos poucos.
+**English** | [Português (Brasil)](README.pt-BR.md)
 
-Ferramenta pra gerar carrosséis de notícias de tecnologia prontos pro Instagram:
-busca notícias em feeds RSS, permite filtrar por data, você escolhe de 1 a 18 e
-ela gera os slides em PNG (capa, notícias e fechamento) no template
-**Tech News da Semana**. Dá pra revisar os textos, atualizar as imagens, baixar
-tudo em ZIP e rever os carrosséis antigos no histórico. Opcionalmente, uma IA ajuda a escolher as notícias, melhorar os
-textos e escrever a legenda do post.
+Generate ready-to-post Instagram carousels of tech news. The app reads RSS feeds,
+lets you filter by date, you pick from 1 to 18 stories, and it renders the slides
+as PNG images (cover, one slide per story and a closing slide) using the
+**"Tech News da Semana"** template. You can review the texts, refresh the images,
+download everything as a ZIP and look at old carousels in the history. An AI
+(optional) can pick the best stories, rewrite the texts and write the post caption.
 
-Não é uma ferramenta amarrada a um perfil específico: o template é o padrão pra
-todos, e o nome, o @, o logo e a cor de destaque ficam em um arquivo de
-configuração. O padrão vem com a marca
-[Codice Genesini](https://instagram.com/codicegenesini) (minha marca) como
-exemplo.
+It is not tied to one profile: the template is the same for everyone, and the
+name, handle, logo and accent color live in one config file. It ships with the
+[Codice Genesini](https://instagram.com/codicegenesini) brand (mine) as an
+example, and the [customization guide](#customizing-the-brand-and-the-slides)
+below shows how to make it yours.
 
-## O fluxo
+> The slides, the panel and the AI texts are in **Brazilian Portuguese**. You can
+> translate them, see [Changing the language](#changing-the-language).
 
-1. O backend busca notícias de tecnologia em feeds RSS (na hora que você pedir ou
-   nos horários que você definir)
-2. O painel web lista o que foi encontrado, com filtro por data
-3. Você seleciona de 1 a 18 notícias (ou pede para a IA sugerir as melhores)
-4. O sistema gera os slides: capa, uma lâmina por notícia e fechamento
-5. Você amplia a prévia, ajusta os textos (a IA pode melhorar) e atualiza os slides
-6. Gera a legenda do post com a IA, se quiser
-7. Baixa o ZIP e posta manualmente no Instagram. O carrossel fica salvo no histórico
+## Contents
 
-## Status atual
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Getting started](#getting-started)
+- [Your first carousel, step by step](#your-first-carousel-step-by-step)
+- [Setting up the AI](#setting-up-the-ai)
+- [Scheduled fetching](#scheduled-fetching)
+- [Customizing the brand and the slides](#customizing-the-brand-and-the-slides)
+- [3D effects](#3d-effects)
+- [API](#api)
+- [Project structure](#project-structure)
+- [Tests and scripts](#tests-and-scripts)
+- [Security notes](#security-notes)
+- [Roadmap](#roadmap)
+- [How AI was used in this project](#how-ai-was-used-in-this-project)
 
-As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)**,
-**3 (Painel)**, **4 (Melhorias)** e **5 (Visual)** foram concluídas. O que funciona hoje:
+## How it works
 
-### Notícias
+1. The backend reads tech news from RSS feeds (when you ask, or at the times you set)
+2. The web panel lists what was found, with a date filter
+3. You select 1 to 18 stories (or ask the AI to suggest the best ones)
+4. The app renders the slides: cover, one slide per story and a closing slide
+5. You zoom into the preview, adjust the texts (the AI can improve them) and refresh the slides
+6. You generate the post caption with the AI, if you want
+7. You download the ZIP and post it on Instagram by hand. The carousel stays saved in the history
 
-- Leitura de 8 feeds RSS com o `rss-parser`: TabNews, Tecnoblog, MeioBit,
-  Canaltech, TecMundo, Ars Technica, The Verge e TechCrunch. Eles são lidos ao
-  mesmo tempo, e um feed que falha não atrapalha os outros: o painel mostra quais
-  falharam. A lista fica em `config/feeds.js`, então para trocar ou acrescentar uma
-  fonte basta copiar uma linha. Os endereços dos feeds são os do projeto original,
-  e um feed pode mudar de endereço com o tempo
-- Resumo em frases completas: o texto é limpo (espaços sobrando, título repetido no
-  fim, "Leia mais" e o "The post ... appeared first on ..." de alguns feeds saem) e
-  cortado só no fim de uma frase, com até 220 caracteres. Se nenhuma frase cabe,
-  corta na última palavra e coloca reticências
-- Categoria fixa por feed (`DEV` para o TabNews e `TECH` para os demais)
-- Imagem da notícia: procurada no `enclosure`, no `media:content`, no
-  `media:thumbnail` e, por último, na primeira imagem do texto do post, ignorando
-  logos e ícones do tema do site. Os posts do TabNews costumam não ter imagem
-- Salvamento sem repetir: cada notícia é identificada pelo `guid`. Se ela já
-  existe, só o endereço da imagem é atualizado
+## Features
 
-### Painel
+### News
 
-- Botão para buscar notícias novas e filtro por data
-- Seleção de 1 a 18 notícias (o carrossel do Instagram vai até 20 slides)
-- Prévia dos slides, que amplia ao clicar
-- Revisão dos textos: edição e período da capa e, em cada notícia, título, resumo,
-  categoria, fonte e URL da imagem. As mudanças valem só para aquele carrossel, o
-  banco não é alterado
-- Download em ZIP, desativado enquanto houver mudança que não está nos slides
+- Reads 8 RSS feeds with `rss-parser`: TabNews, Tecnoblog, MeioBit, Canaltech,
+  TecMundo, Ars Technica, The Verge and TechCrunch. They are read at the same time
+  and a feed that fails does not stop the others: the panel shows which ones failed.
+  The list lives in `config/feeds.js`
+- Summaries in complete sentences: the text is cleaned (extra spaces, repeated
+  title, "Read more" and the "The post ... appeared first on ..." line some feeds
+  add are removed) and cut only at the end of a sentence, up to 220 characters
+- A fixed category per feed (`DEV` for TabNews and `TECH` for the others), which you
+  can change in the panel for each story
+- The story image is looked up in `enclosure`, `media:content`, `media:thumbnail`
+  and, last, in the first image of the post body, skipping logos and theme icons
+- No duplicates: each story is identified by its `guid`
+
+### Panel
+
+- Button to fetch new stories and a date filter
+- Selection of 1 to 18 stories (an Instagram carousel holds up to 20 slides)
+- Slide preview that zooms in when clicked
+- Text review: edition and period of the cover and, for each story, title, summary,
+  category, source and image URL. Changes only apply to that carousel, the database
+  is not changed
+- ZIP download, disabled while there are changes that are not in the slides yet
+- Dark theme using your brand's accent color, with an optional 3D background
 
 ### Slides
 
-- Templates HTML/CSS de capa, notícia e fechamento, com campos `{{...}}`
-  preenchidos com os dados. O texto é escapado, então símbolos como `<` e `&` não
-  quebram o slide
-- O Playwright abre cada HTML em um Chromium sem janela e salva um PNG de
-  1080x1350 na pasta `output/` (que não vai para o Git)
-- Slide de notícia sem imagem (ou com imagem que não carrega) é gerado sem o
-  quadro da foto
-- O navegador é aberto uma vez só por carrossel e reaproveitado em todos os slides,
-  em vez de abrir um por slide
+- HTML/CSS templates for cover, story and closing, with `{{...}}` fields filled
+  with the data. The text is escaped, so symbols like `<` and `&` do not break a slide
+- Playwright opens each HTML in a headless Chromium and saves a 1080x1350 PNG in
+  the `output/` folder (not tracked by Git)
+- A story without an image (or whose image does not load) is rendered without the
+  picture frame
+- The browser is opened once per carousel and reused for every slide
 
-### Histórico
+### History
 
-- Cada carrossel gerado é salvo (edição, período, quantidade de slides, os textos
-  das notícias e uma cópia dos PNGs em `output/history/`)
-- "Atualizar slides" regrava o mesmo carrossel; só um novo "Gerar carrossel" cria
-  outro registro
-- A seção **Histórico de carrosséis**, no painel, mostra a capa, a data, as
-  primeiras notícias e um link para baixar o ZIP de cada um
+- Every generated carousel is saved: edition, period, number of slides, the story
+  texts and a copy of the PNGs in `output/history/`
+- "Atualizar slides" (refresh slides) rewrites the same carousel; only a new
+  "Gerar carrossel" (generate carousel) creates another record
+- The **Histórico de carrosséis** (carousel history) section shows the cover, the
+  date, the first stories and a link to download each ZIP
 
-### Busca agendada
+### AI (optional)
 
-- Com `FETCH_TIMES` no `.env` (por exemplo `08:00,18:00`), o servidor busca as
-  notícias sozinho nesses horários, enquanto estiver aberto. Se o computador estiver
-  desligado ou o servidor fechado na hora, aquela busca não acontece
-- O painel mostra os horários, a próxima busca e o resultado da última, e atualiza a
-  lista quando uma busca automática traz notícias
-- Sem `FETCH_TIMES`, a busca automática fica desligada
+- Three providers, chosen in the panel: **Ollama** (default, runs on your
+  computer), **Claude** and **ChatGPT**. You can also turn the AI off
+- **Sugerir melhores com IA** (suggest the best): ticks the most relevant stories
+  and explains why
+- **Melhorar com IA** (improve): translates and rewrites the title and summary of
+  each story
+- **Gerar legenda com IA** (write caption): writes the post caption and hashtags,
+  with a copy button
 
-### Visual
+### Scheduled fetching
 
-- Painel em tema escuro, com a cor de destaque da marca (`accentColor` do
-  `config/brand.js`, entregue ao painel pela rota `/api/brand`) e a categoria de
-  cada notícia em uma etiqueta
-- Fundo 3D feito com [Three.js](https://threejs.org/): uma chuva de letras e
-  símbolos em profundidade que cai mais rápido enquanto a página rola e se mexe
-  de leve com o mouse
-- Formas 3D na lateral direita, uma de cada vez e sem depender das notícias da
-  tela: cada tópico tem a sua vez, uma forma entra, flutua, acompanha o scroll e
-  sai, e então entra a próxima. A ordem é SEC (hacker encapuzado com notebook e
-  escudo), IA (rede de pontos), DEV (`</>`), WEB (globo), TOOLS (engrenagem) e
-  TECH (chip); depois do último, volta ao hacker
-- Botão **Efeitos 3D** para ligar e desligar, com a escolha guardada no navegador.
-  Os efeitos começam desligados para quem pede "reduzir movimento" no sistema,
-  não aparecem sem WebGL, pausam quando a aba fica escondida e, em telas
-  estreitas (sem espaço na lateral), mostram só a chuva
-- A biblioteca `three` é servida pelo próprio servidor (`/vendor/three/`), então
-  funciona sem internet
+- With `FETCH_TIMES` in `.env`, the server fetches the news by itself at those times
+  while it is running. The panel shows the times, the next fetch and the result of
+  the last one
 
-### IA (opcional)
+### What does not exist (yet)
 
-- Três provedores, escolhidos no painel: **Ollama** (padrão, roda no seu
-  computador), **Claude** e **ChatGPT**. Também dá para desligar a IA
-- Ao trocar de provedor, o painel avisa o que falta para ele funcionar
-- **Sugerir melhores com IA**: marca as notícias mais relevantes da lista e mostra
-  o motivo de cada uma
-- **Melhorar com IA**: traduz e reescreve título e resumo de cada notícia
-- **Gerar legenda com IA**: escreve a legenda e as hashtags do post, com botão para
-  copiar
+There is no deploy (the project runs on your computer) and no login. The panel is
+meant for personal use, so do not leave it open on the internet without protection.
 
-Veja como configurar em [Configurando a IA](#configurando-a-ia).
+## Getting started
 
-O que ainda **não** existe: deploy (o projeto roda só no seu computador) e login. O
-painel foi pensado para uso pessoal, então não deve ficar aberto na internet sem
-uma proteção.
+### Requirements
 
-## Stack
+- **Node.js 24** (set in `.nvmrc`; with [nvm](https://github.com/nvm-sh/nvm) run `nvm install`)
+- **Git**
+- An internet connection (the feeds, and the slide fonts that come from Google Fonts)
 
-- **Node.js + Express**: servidor e API
-- **Sequelize + SQLite**: banco de dados
-- **rss-parser**: leitura dos feeds RSS
-- **Playwright**: HTML para PNG
-- **archiver**: ZIP com os slides
-- **Ollama, Claude ou ChatGPT** (opcional): IA para sugerir, melhorar e legendar.
-  As chamadas usam o `fetch` do próprio Node, sem biblioteca extra
-- **HTML, CSS e JavaScript puro**: painel web e templates dos slides
-- **Three.js**: fundo e formas 3D do painel (instalado pelo npm, sem CDN)
-- **Teste automatizado do próprio Node** (`node --test`), sem biblioteca extra
-
-## Como rodar
-
-Pré-requisito: Node.js 24 (definido no `.nvmrc`; com nvm, rode `nvm install`).
+### Install and run
 
 ```bash
-# 1. instalar dependências
+# 1. get the code
+git clone https://github.com/auyber/codice_news_bot.git
+cd codice_news_bot
+
+# 2. install the dependencies
 npm install
 
-# 2. baixar o navegador que o Playwright usa para gerar as imagens
+# 3. download the browser Playwright uses to render the images
 npx playwright install chromium
 
-# 3. iniciar o servidor
+# 4. start the server
 npm run dev
 ```
 
-O painel abre em `http://localhost:3000`. As fontes dos slides vêm do Google
-Fonts, então é preciso estar conectado à internet.
+Open **http://localhost:3000**. The port is fixed at 3000. If something else is
+using it, close that program first.
 
-No Linux (incluindo o WSL), o navegador pode precisar de bibliotecas do sistema. Se
-a geração de imagem falhar com o erro `error while loading shared libraries`, rode
-`npx playwright install-deps chromium` (pede a senha do `sudo`).
+On Linux (including WSL) the browser may need system libraries. If the image
+generation fails with `error while loading shared libraries`, run
+`npx playwright install-deps chromium` (it asks for your `sudo` password).
 
-A IA é opcional. Com o Ollama instalado, ela já funciona sem configurar nada. Para
-usar o Claude ou o ChatGPT, veja [Configurando a IA](#configurando-a-ia).
+`npm run dev` restarts the server when a file changes (but **not** when only the
+`.env` changes, see [Setting up the AI](#setting-up-the-ai)). `npm start` runs it
+without restarting.
 
-### Testes
+The AI is optional. With [Ollama](https://ollama.com) installed it works with no
+extra setup; for Claude or ChatGPT see [Setting up the AI](#setting-up-the-ai).
 
-```bash
-npm test
+## Your first carousel, step by step
+
+1. **Fetch the news:** click **Buscar notícias novas** (fetch new stories). Wait a
+   few seconds. If a feed fails, the panel tells you which one.
+2. **Filter:** use the **De** (from) and **Até** (to) date fields and **Filtrar** to
+   look only at a period, for example the current week.
+3. **Select:** tick 1 to 18 stories. If you want help, click **Sugerir melhores
+   com IA** and the AI ticks the best ones and shows the reason under each.
+4. **Generate:** click **Gerar carrossel**. The slides appear as a preview; click
+   one to enlarge it.
+5. **Review:** in **Revisar os textos**, edit the cover (edition and period) and the
+   text of each story. Use **Melhorar com IA** to translate and rewrite, if you
+   want. Then click **Atualizar slides** to render the slides again.
+6. **Write the caption:** in **Legenda do post**, click **Gerar legenda com IA** and
+   copy the text with **Copiar**.
+7. **Download:** click **Baixar ZIP** and post the images on Instagram in order.
+8. **Later:** every carousel stays in **Histórico de carrosséis**, with a ZIP link.
+
+## Setting up the AI
+
+The AI is **optional**: the project works the same without it. It is behind three
+buttons in the panel:
+
+| Button                      | What the AI does                                                            |
+| --------------------------- | --------------------------------------------------------------------------- |
+| **Sugerir melhores com IA** | Picks 6 stories from the list (up to 60) and explains each choice           |
+| **Melhorar com IA**         | Translates and rewrites the title and summary of each story                 |
+| **Gerar legenda com IA**    | Writes the post caption and hashtags, in an editable box with a copy button |
+
+The AI only works with the text of the stories and nothing is posted by itself. It
+can make mistakes (change a category, mix languages, pick similar stories), so
+always review before using.
+
+### Choosing the provider
+
+The **IA** selector at the top of the panel switches the provider right away and
+tells you what is missing for it to work. The provider used when the server starts
+comes from `AI_PROVIDER`.
+
+| Provider         | Value     | Cost                              | What you need                                    |
+| ---------------- | --------- | --------------------------------- | ------------------------------------------------ |
+| Ollama (default) | `ollama`  | Free, runs on your computer       | Ollama running and the model downloaded          |
+| Claude           | `claude`  | Pay per use, on the Anthropic API | An API key in `ANTHROPIC_API_KEY`                |
+| ChatGPT          | `chatgpt` | Pay per use, on the OpenAI API    | An API key in `OPENAI_API_KEY`                   |
+| Off              | `none`    | -                                 | Nothing. The AI buttons say the AI is turned off |
+
+### Option 1: Ollama (free, default)
+
+1. Install [Ollama](https://ollama.com) and keep it running
+2. Download the model: `ollama pull llama3.1`
+3. Done. Without a `.env`, the project uses `http://localhost:11434` and `llama3.1`
+
+Local models are slower (without a graphics card, a caption takes about a minute)
+and make more mistakes than Claude and ChatGPT. To use another model, change
+`OLLAMA_MODEL`.
+
+On **WSL with Ollama installed on Windows**, WSL's `localhost` does not reach Ollama
+by default. Turn on mirrored networking: in the file `%UserProfile%\.wslconfig`
+(on Windows) write `[wsl2]` and `networkingMode=mirrored`, then run `wsl --shutdown`.
+
+### Option 2: Claude (Anthropic API)
+
+An API key is **billed separately from a Claude subscription**: having Claude Pro does
+not give you API access. Each request costs a little credit.
+
+1. Create an account at [console.anthropic.com](https://console.anthropic.com) and
+   add a few dollars of credit. In the console, set a **monthly spending limit**
+   so there are no surprises.
+2. Open **API Keys** and create a key. Give it a clear name, such as
+   `codice-news-bot`. Copy it right away: it is shown only once.
+3. Read [Keeping your key safe](#keeping-your-key-safe) and run its first check.
+   Then, in the project folder, create your `.env` from the example:
+   ```bash
+   cp .env.example .env
+   ```
+4. Open `.env` in an editor (for example `nano .env`) and set:
+   ```
+   AI_PROVIDER=claude
+   ANTHROPIC_API_KEY=paste-your-key-here
+   CLAUDE_MODEL=claude-haiku-5-5
+   ```
+   No quotes and no spaces around the `=`.
+5. **Restart the server.** The `.env` is only read when it starts.
+6. In the panel, the **IA** selector should show Claude as ready. Try
+   **Sugerir melhores com IA** with a few stories.
+
+The default model is small and cheap. If your provider retires it, put the name of
+another model in `CLAUDE_MODEL`.
+
+### Option 3: ChatGPT (OpenAI API)
+
+The same idea: an OpenAI API key is billed apart from ChatGPT Plus.
+
+1. Create a key at [platform.openai.com](https://platform.openai.com) (with credit
+   and a spending limit)
+2. In `.env`:
+   ```
+   AI_PROVIDER=chatgpt
+   OPENAI_API_KEY=paste-your-key-here
+   OPENAI_MODEL=gpt-4o-mini
+   ```
+3. Restart the server
+
+### Keeping your key safe
+
+An API key is a password that spends your money. These rules keep it off GitHub:
+
+- The key goes **only in `.env`**. Never in the code, in `.env.example`, in the
+  panel, in an issue, in a screenshot or in a chat.
+- The `.env` is already listed in `.gitignore`. Check it **before** you add a key:
+  ```bash
+  git check-ignore -v .env
+  ```
+  It must print the `.gitignore` line. If it prints nothing, stop and fix that first.
+- Before every `git push`, check that `.env` is not listed in `git status --short`
+  and that no commit has the key:
+  ```bash
+  git log --all -S"sk-" --oneline
+  ```
+- **If a key ever leaks, revoke it immediately** in the provider's console and create
+  another one. Deleting the commit is not enough, because bots scan public
+  repositories within seconds.
+
+### All `.env` variables
+
+| Variable            | Default                  | What it is for                                                                |
+| ------------------- | ------------------------ | ----------------------------------------------------------------------------- |
+| `AI_PROVIDER`       | `ollama`                 | Provider on start: `ollama`, `claude`, `chatgpt` or `none`                    |
+| `OLLAMA_HOST`       | `http://localhost:11434` | Address of Ollama                                                             |
+| `OLLAMA_MODEL`      | `llama3.1`               | Ollama model                                                                  |
+| `ANTHROPIC_API_KEY` | empty                    | Anthropic (Claude) API key                                                    |
+| `CLAUDE_MODEL`      | `claude-haiku-5-5`       | Claude model                                                                  |
+| `OPENAI_API_KEY`    | empty                    | OpenAI (ChatGPT) API key                                                      |
+| `OPENAI_MODEL`      | `gpt-4o-mini`            | ChatGPT model                                                                 |
+| `FETCH_TIMES`       | empty                    | Times of the automatic fetch, like `08:00,18:00`. Empty or `off` turns it off |
+| `TZ`                | the computer's           | Time zone of those times, like `America/Sao_Paulo`                            |
+
+## Scheduled fetching
+
+To fetch the news by itself, set the times in `.env`:
+
+```
+FETCH_TIMES=08:00,18:00
 ```
 
-São testes automatizados (`tests/`) que rodam em segundos, sem internet, sem abrir
-o navegador e sem mexer no seu banco, na pasta `output/` ou no `.env`: os feeds, as
-IAs e o Playwright são simulados. Eles cobrem a limpeza dos resumos, a leitura dos
-feeds, a camada de IA com os três provedores, a geração dos slides, o histórico, o
-agendador e as rotas da API. Do painel, só as regras dos efeitos 3D (cores, posição
-da forma, tempo de vida e ordem da sequência, em `src/public/effects/logic.mjs`)
-e os arquivos servidos são testados. O que **não** é testado de forma automática é o
-que aparece na tela (o HTML, o JavaScript e o desenho 3D no navegador): isso é
-conferido na mão.
+Use 24-hour `HH:MM` times separated by commas, then restart the server. The panel
+shows the times, the next fetch and the result of the last one, and refreshes the
+list when an automatic fetch brings new stories. It only runs **while the server is
+open**: if the computer is off at that time, that fetch does not happen. The time
+zone is the computer's; to force one, set `TZ=America/Sao_Paulo`.
 
-Para formatar o código antes de commitar: `npm run lint:fix` (e `npm run lint:check`
-só confere).
+## Customizing the brand and the slides
 
-**No ar:** ainda não publicado.
+### 1. Your brand: `config/brand.js`
 
-## Endpoints
+Everything about the brand lives in this file:
 
-| Método | Rota                                 | O que faz                                                                                                                          |
-| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                                  | Abre o painel web                                                                                                                  |
-| `GET`  | `/api/news`                          | Lista as notícias salvas (JSON), da mais nova para a mais antiga. Aceita filtro por data: `?from=YYYY-MM-DD` e `?to=YYYY-MM-DD`    |
-| `POST` | `/api/news/fetch`                    | Lê os feeds e salva as notícias novas. Responde `{ "created": <novas>, "failed": [<feeds que falharam>] }`                         |
-| `GET`  | `/api/news/schedule`                 | Estado da busca agendada: `{ "enabled", "times", "next", "running", "lastRun" }`                                                   |
-| `POST` | `/api/carousel/generate`             | Gera os slides das notícias enviadas, salva no histórico e responde `{ "id", "slides": ["/output/slide-1.png", ...] }`             |
-| `GET`  | `/api/carousel/download?total=N`     | Baixa os `N` primeiros slides gerados em um ZIP (`N` de 3 a 20)                                                                    |
-| `GET`  | `/api/carousel/history`              | Lista os carrosséis salvos (os 50 mais novos), do mais novo para o mais antigo                                                     |
-| `GET`  | `/api/carousel/history/:id/download` | Baixa o ZIP de um carrossel do histórico                                                                                           |
-| `GET`  | `/api/brand`                         | Dados da marca para o painel: `{ "name", "handle", "accentColor" }`                                                                |
-| `GET`  | `/output/slide-N.png`                | Entrega a imagem de um slide já gerado                                                                                             |
-| `GET`  | `/api/ai/status`                     | Diz se a IA está pronta: `{ "provider", "enabled", "ready", "missing" }`. Aceita `?provider=ollama`, `claude`, `chatgpt` ou `none` |
-| `POST` | `/api/ai/curate`                     | Escolhe as melhores notícias de uma lista. Responde `{ "picks": [{ "id", "reason" }] }`                                            |
-| `POST` | `/api/ai/rewrite`                    | Traduz e reescreve título e resumo. Responde `{ "improved": [...], "failed": [...] }`                                              |
-| `POST` | `/api/ai/caption`                    | Escreve a legenda do post. Responde `{ "caption", "hashtags" }`                                                                    |
+| Field         | What it changes                                                             |
+| ------------- | --------------------------------------------------------------------------- |
+| `name`        | Name on the closing slide                                                   |
+| `handle`      | The @ shown on the slides                                                   |
+| `edition`     | Edition number on the cover (you can also change it in the panel)           |
+| `logo`        | Optional: path to a PNG image from the project root, like `config/logo.png` |
+| `accentColor` | Accent color, in hex (`#E05A2B`), used on the slides **and** in the panel   |
+| `closingText` | Text at the bottom of the closing slide                                     |
 
-O corpo do `POST /api/carousel/generate`:
+Example:
 
-| Campo        | O que é                                                                                            |
-| ------------ | -------------------------------------------------------------------------------------------------- |
-| `articleIds` | Obrigatório. De 1 a 18 ids, na ordem em que aparecem no carrossel                                  |
-| `edits`      | Opcional. Textos alterados por id: `title`, `summary`, `category`, `source` e `imageUrl`           |
-| `cover`      | Opcional. `edition` e `period` da capa. Vazios, usam a edição do `brand.js` e a semana (seg a sex) |
-| `carouselId` | Opcional. Id de um carrossel já salvo: ele é regravado em vez de criar outro registro              |
+```js
+module.exports = {
+  name: "My Brand",
+  handle: "@mybrand",
+  edition: 1,
+  logo: "config/logo.png",
+  accentColor: "#2F7D6B",
+  closingText: "Thanks for reading. See you in the next edition.",
+};
+```
 
-Ele responde `400` para quantidade de ids inválida, título vazio ou endereço de
-imagem que não começa com `http`, e `404` se algum id não existir.
+To apply it, save the file and restart the server (`npm run dev` does it by itself),
+then reload the panel with Ctrl+F5. The 3D background also uses your accent color.
+Use a color that is easy to see on a light background, because the slides use it for
+lines and highlights. The logo is shown on the closing slide only; use a PNG
+(a transparent background looks best).
 
-Os `POST /api/ai/...` recebem um JSON com `provider` (opcional, usa o padrão do
-servidor) e `items`, a lista de notícias (`id` e `title` são obrigatórios; `source`
-e `summary` ajudam a IA). O `curate` aceita até 60 notícias e um `count` de 1 a 18
-(padrão 6). O `rewrite` e o `caption` aceitam até 18.
+### 2. News sources: `config/feeds.js`
 
-Erros: `400` para pedido inválido, `409` quando a IA está desligada ou falta algo
-(a resposta traz `missing` com o que falta) e `502` quando a IA responde algo
-inútil ou falha.
+Each line is a source. To add one, copy a line and change the name, the feed address
+and the category:
 
-### Exemplo de uso
+```js
+{ name: "My Source", url: "https://example.com/feed.xml", category: "IA" },
+```
 
-Com o servidor rodando, em outro terminal:
+Valid categories are `IA`, `DEV`, `TECH`, `TOOLS`, `SEC`, `WEB` and `NEWS`. To remove
+a source, delete its line. Feed addresses can change over time; if a feed starts
+failing, the panel lists it.
+
+### 3. Slide design: `src/templates/`
+
+The slides are plain HTML and CSS, one file per type:
+
+| File           | Slide                                                                             |
+| -------------- | --------------------------------------------------------------------------------- |
+| `cover.html`   | The cover (title "TECH NEWS DA SEMANA", period, edition, handle)                  |
+| `news.html`    | One per story. It rotates between 4 color themes (`.theme-0` to `.theme-3`)       |
+| `closing.html` | The closing slide (logo, name, handle, "follow, save, send" and the closing text) |
+
+The `{{...}}` fields (like `{{title}}` or `{{brandHandle}}`) are filled by the app, so
+keep them. Everything else is yours to change: fonts, sizes, colors, layout and the
+fixed texts. For example:
+
+- To rename the product, edit the `<h1 class="title">` in `cover.html`
+- To change the colors of the 4 story themes, edit the `.theme-0` to `.theme-3` blocks
+  in `news.html`
+- The slide size is 1080x1350 (the Instagram portrait format), set in the CSS of each
+  template and in `src/services/slideRenderer.js`
+
+After editing a template, click **Atualizar slides** or generate a new carousel
+to see the result. No restart is needed.
+
+### 4. The AI texts: `src/services/ai.js`
+
+The instructions sent to the AI (tone, language, caption format, number of hashtags)
+are plain text in this file. Edit them to change the style of the captions.
+
+### Changing the language
+
+The panel (`src/public/index.html` and `src/public/app.js`), the slide templates
+(`src/templates/`) and the AI instructions (`src/services/ai.js`) are written in
+Brazilian Portuguese. To use another language, translate the texts in those files.
+The date format of the cover uses `pt-BR` in `src/services/slideRenderer.js`.
+
+## 3D effects
+
+The panel has a 3D background made with [Three.js](https://threejs.org/):
+
+- A rain of letters and symbols that falls faster while you scroll and moves a little
+  with the mouse
+- On the right side, one 3D shape at a time, one topic after the other: a hooded
+  hacker with a laptop and a shield (SEC), a network of points (IA), `</>` (DEV), a
+  globe (WEB), a gear (TOOLS) and a chip (TECH). After the last, it goes back to the
+  hacker
+- The **Efeitos 3D** button turns them on and off, and your choice is saved in the
+  browser. They start off for people who ask for "reduced motion" in their system, are
+  hidden without WebGL and pause when the tab is hidden. On narrow screens (no room
+  on the side) only the rain is shown
+- The `three` library is served by the project itself (`/vendor/three/`), so it works
+  offline
+
+If the effects are heavy on your computer, turn them off with the button.
+
+## API
+
+| Method | Route                                | What it does                                                                                           |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/`                                  | Opens the web panel                                                                                    |
+| `GET`  | `/api/news`                          | Lists saved stories (JSON), newest first. Accepts `?from=YYYY-MM-DD` and `?to=YYYY-MM-DD`              |
+| `POST` | `/api/news/fetch`                    | Reads the feeds and saves new stories. Answers `{ "created": <new>, "failed": [<failed feeds>] }`      |
+| `GET`  | `/api/news/schedule`                 | State of the scheduled fetch: `{ "enabled", "times", "next", "running", "lastRun" }`                   |
+| `POST` | `/api/carousel/generate`             | Generates the slides of the stories sent, saves to the history and answers `{ "id", "slides": [...] }` |
+| `GET`  | `/api/carousel/download?total=N`     | Downloads the first `N` generated slides in a ZIP (`N` from 3 to 20)                                   |
+| `GET`  | `/api/carousel/history`              | Lists saved carousels (the 50 newest), newest first                                                    |
+| `GET`  | `/api/carousel/history/:id/download` | Downloads the ZIP of a carousel from the history                                                       |
+| `GET`  | `/api/brand`                         | Brand data for the panel: `{ "name", "handle", "accentColor" }`                                        |
+| `GET`  | `/output/slide-N.png`                | Serves a generated slide image                                                                         |
+| `GET`  | `/api/ai/status`                     | Whether the AI is ready: `{ "provider", "enabled", "ready", "missing" }`. Accepts `?provider=`         |
+| `POST` | `/api/ai/curate`                     | Picks the best stories of a list. Answers `{ "picks": [{ "id", "reason" }] }`                          |
+| `POST` | `/api/ai/rewrite`                    | Translates and rewrites title and summary. Answers `{ "improved": [...], "failed": [...] }`            |
+| `POST` | `/api/ai/caption`                    | Writes the post caption. Answers `{ "caption", "hashtags" }`                                           |
+
+The body of `POST /api/carousel/generate`:
+
+| Field        | What it is                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `articleIds` | Required. 1 to 18 ids, in the order they appear in the carousel                                   |
+| `edits`      | Optional. Edited texts by id: `title`, `summary`, `category`, `source` and `imageUrl`             |
+| `cover`      | Optional. `edition` and `period` of the cover. Empty ones use the `brand.js` edition and the week |
+| `carouselId` | Optional. Id of a saved carousel: it is rewritten instead of creating another record              |
+
+It answers `400` for an invalid number of ids, an empty title or an image address
+that does not start with `http`, and `404` if an id does not exist. The
+`POST /api/ai/...` routes receive a JSON with `provider` (optional) and `items`, the
+list of stories (`id` and `title` are required; `source` and `summary` help the AI).
+Errors: `400` for an invalid request, `409` when the AI is off or something is
+missing (the answer has `missing`) and `502` when the AI answers something useless or
+fails.
+
+Example, with the server running, in another terminal:
 
 ```bash
-# buscar e salvar as notícias novas dos feeds
+# fetch and save the new stories from the feeds
 curl -X POST http://localhost:3000/api/news/fetch
 
-# listar as notícias de um período (datas em UTC)
+# list the stories of a period (dates in UTC)
 curl "http://localhost:3000/api/news?from=2026-12-10&to=2026-12-15"
 
-# gerar um carrossel com 3 notícias (5 slides)
+# generate a carousel with 3 stories (5 slides)
 curl -X POST http://localhost:3000/api/carousel/generate \
   -H "Content-Type: application/json" \
   -d '{"articleIds":[31,1,2]}'
 
-# baixar os 5 slides
-curl -o carrossel.zip "http://localhost:3000/api/carousel/download?total=5"
+# download the 5 slides
+curl -o carousel.zip "http://localhost:3000/api/carousel/download?total=5"
 ```
 
-Gerar de novo substitui os arquivos de `output/slide-N.png`; as cópias do histórico
-ficam guardadas.
-
-## Personalizando a marca
-
-Tudo que é da marca fica em `config/brand.js`:
-
-| Campo         | O que muda                                                  |
-| ------------- | ----------------------------------------------------------- |
-| `name`        | Nome no slide de fechamento                                 |
-| `handle`      | @ que aparece nos slides                                    |
-| `edition`     | Número da edição na capa (também dá pra mudar no painel)    |
-| `logo`        | Opcional: caminho de uma imagem a partir da raiz do projeto |
-| `accentColor` | Cor de destaque                                             |
-| `closingText` | Texto do slide de fechamento                                |
-
-## Configurando a IA
-
-A IA é **opcional**: sem ela, o projeto funciona do mesmo jeito. Ela entra em três
-botões do painel:
-
-| Botão                       | O que a IA faz                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------- |
-| **Sugerir melhores com IA** | Escolhe 6 notícias entre as da lista (até 60) e explica o motivo de cada uma    |
-| **Melhorar com IA**         | Traduz e reescreve título e resumo de cada notícia do carrossel                 |
-| **Gerar legenda com IA**    | Escreve a legenda do post e as hashtags, num campo editável com botão de copiar |
-
-A IA só trabalha com o texto das notícias, e nada é publicado sozinho. Ela pode
-errar (trocar uma categoria, misturar idiomas, escolher notícias parecidas), então
-sempre revise antes de usar.
-
-### Escolhendo o provedor
-
-O seletor **IA**, no topo do painel, troca o provedor na hora e avisa o que falta
-para ele funcionar. O padrão de quando o servidor abre vem da variável
-`AI_PROVIDER`.
-
-| Provedor        | Valor     | Custo                             | O que precisa                                          |
-| --------------- | --------- | --------------------------------- | ------------------------------------------------------ |
-| Ollama (padrão) | `ollama`  | Grátis, roda no seu computador    | Ollama aberto e o modelo baixado                       |
-| Claude          | `claude`  | Pago por uso, na API da Anthropic | Chave de API em `ANTHROPIC_API_KEY`                    |
-| ChatGPT         | `chatgpt` | Pago por uso, na API da OpenAI    | Chave de API em `OPENAI_API_KEY`                       |
-| Desligada       | `none`    | -                                 | Nada. Os botões de IA respondem que ela está desligada |
-
-### Ollama (padrão)
-
-1. Instale o [Ollama](https://ollama.com) e deixe-o aberto
-2. Baixe o modelo: `ollama pull llama3.1`
-3. Pronto. Sem `.env`, o projeto usa `http://localhost:11434` e o `llama3.1`
-
-Modelos locais são mais lentos (sem placa de vídeo, uma legenda leva cerca de um
-minuto) e erram mais do que o Claude e o ChatGPT. Para usar outro modelo, mude
-`OLLAMA_MODEL`.
-
-No **WSL com o Ollama instalado no Windows**, o `localhost` do WSL não alcança o
-Ollama por padrão. Ative a rede espelhada: no arquivo `%UserProfile%\.wslconfig`
-(no Windows) coloque `[wsl2]` e `networkingMode=mirrored`, e rode `wsl --shutdown`.
-
-### Claude e ChatGPT
-
-Os dois usam **chave de API própria, cobrada à parte da assinatura**: ter o Claude
-Pro ou o ChatGPT Plus não dá acesso à API. Cada pedido gasta um pouco de crédito.
-
-1. Crie uma chave em [console.anthropic.com](https://console.anthropic.com) (Claude)
-   ou em [platform.openai.com](https://platform.openai.com) (ChatGPT)
-2. Copie o `.env.example` para `.env` e cole a chave:
-   ```bash
-   cp .env.example .env
-   ```
-3. Reinicie o servidor. O `node --watch` não reinicia quando só o `.env` muda
-
-A chave fica só no `.env`, que está no `.gitignore` e **nunca vai para o GitHub**.
-Não coloque a chave no código nem no painel.
-
-O fluxo completo foi testado com o Ollama. As chamadas ao Claude e ao ChatGPT
-seguem a documentação das duas APIs, mas ainda não foram testadas com uma chave
-real.
-
-### Variáveis do `.env`
-
-| Variável            | Padrão                   | Para que serve                                                           |
-| ------------------- | ------------------------ | ------------------------------------------------------------------------ |
-| `AI_PROVIDER`       | `ollama`                 | Provedor ao abrir: `ollama`, `claude`, `chatgpt` ou `none`               |
-| `OLLAMA_HOST`       | `http://localhost:11434` | Endereço do Ollama                                                       |
-| `OLLAMA_MODEL`      | `llama3.1`               | Modelo do Ollama                                                         |
-| `ANTHROPIC_API_KEY` | vazio                    | Chave da API da Anthropic (Claude)                                       |
-| `CLAUDE_MODEL`      | `claude-haiku-5-5`       | Modelo do Claude                                                         |
-| `OPENAI_API_KEY`    | vazio                    | Chave da API da OpenAI (ChatGPT)                                         |
-| `OPENAI_MODEL`      | `gpt-4o-mini`            | Modelo do ChatGPT                                                        |
-| `FETCH_TIMES`       | vazio                    | Horários da busca automática, como `08:00,18:00`. Vazio ou `off` desliga |
-| `TZ`                | do computador            | Fuso dos horários da busca automática, como `America/Sao_Paulo`          |
-
-Os modelos padrão do Claude e do ChatGPT são pequenos e baratos. Se o provedor
-aposentar algum deles, basta colocar o nome de outro modelo na variável.
-
-## Estrutura do projeto
+## Project structure
 
 ```
-index.js                         # liga o servidor, o banco e a busca agendada
-.env.example                     # modelo do .env (IA, chaves e horários da busca)
-config/brand.js                  # nome, @, edição, logo, cor e texto final
-config/feeds.js                  # fontes de notícias (feeds RSS)
-config/ai.js                     # provedor de IA, modelos e chaves
-config/schedule.js               # horários da busca automática
-config/env.js                    # carrega o .env
-config/paths.js                  # pasta onde os slides são salvos
+index.js                         # starts the server, the database and the scheduled fetch
+.env.example                     # template of the .env (AI, keys and fetch times)
+config/brand.js                  # name, handle, edition, logo, color and closing text
+config/feeds.js                  # news sources (RSS feeds)
+config/ai.js                     # AI provider, models and keys
+config/schedule.js               # times of the automatic fetch
+config/env.js                    # loads the .env
+config/paths.js                  # folder where the slides are saved
 src/
-  app.js                         # monta o Express (sem ligar o servidor)
-  database.js                    # conexão com o SQLite (Sequelize)
-  models/                        # tabelas: Article e Carousel (histórico)
-  routes/                        # endereços da API (news, carousel, ai, brand)
-  controllers/                   # o que cada rota faz (news, carousel e ai)
-  services/newsFetcher.js        # lê os feeds RSS e salva as notícias
-  services/summary.js            # limpa e corta os resumos em frases completas
-  services/slideRenderer.js      # preenche os templates e gera os PNGs
-  services/history.js            # salva e lista os carrosséis gerados
-  services/scheduler.js          # roda a busca nos horários definidos
-  services/ai.js                 # fala com o Ollama, o Claude e o ChatGPT
-  templates/                     # HTML/CSS dos slides (cover, news e closing)
-  public/                        # painel web (HTML, CSS e JavaScript)
-  public/effects/                # efeitos 3D: chuva de letras, formas e regras (Three.js)
-tests/                           # testes automatizados (npm test)
-output/                          # PNGs gerados e histórico (fora do Git)
+  app.js                         # builds the Express app (without starting the server)
+  database.js                    # SQLite connection (Sequelize)
+  models/                        # tables: Article and Carousel (history)
+  routes/                        # API addresses (news, carousel, ai, brand)
+  controllers/                   # what each route does
+  services/newsFetcher.js        # reads the RSS feeds and saves the stories
+  services/summary.js            # cleans and cuts the summaries into full sentences
+  services/slideRenderer.js      # fills the templates and renders the PNGs
+  services/history.js            # saves and lists the generated carousels
+  services/scheduler.js          # runs the fetch at the set times
+  services/ai.js                 # talks to Ollama, Claude and ChatGPT
+  templates/                     # HTML/CSS of the slides (cover, news and closing)
+  public/                        # web panel (HTML, CSS and JavaScript)
+  public/effects/                # 3D effects: letter rain, shapes and rules (Three.js)
+tests/                           # automated tests (npm test)
+output/                          # generated PNGs and history (not tracked by Git)
 ```
 
-O caminho de um pedido é: **rota → controller → service/model**. A rota só liga o
-endereço à função, o controller responde ao pedido e o service faz o trabalho de
-ler, salvar e gerar as imagens.
+A request goes **route → controller → service/model**. The route only connects the
+address to a function, the controller answers the request and the service does the
+work of reading, saving and rendering.
+
+## Tests and scripts
+
+```bash
+npm test          # run the automated tests
+npm run lint:fix  # format the code (Prettier); lint:check only checks
+```
+
+The tests (`tests/`) run in seconds, with no internet, no browser and without
+touching your database, your `output/` folder or your `.env`: feeds, AIs and
+Playwright are simulated. They cover the summary cleaning, the feed reading, the AI
+layer with the three providers, the slide generation, the history, the scheduler and
+the API routes. Of the panel, only the rules of the 3D effects and the served files
+are tested. What is **not** tested automatically is what appears on screen (the
+panel's HTML and JavaScript and the 3D drawing in the browser): that is checked by hand.
+
+The Ollama flow was tested end to end. The calls to Claude and ChatGPT follow the
+documentation of both APIs; if something fails with your key, open an issue and say
+which provider it was (without the key).
+
+## Security notes
+
+- The panel has **no login**. It is meant for your own computer. Do not expose
+  port 3000 to the internet.
+- Your API keys live only in `.env`, which Git ignores. See
+  [Keeping your key safe](#keeping-your-key-safe).
+- The AI only receives the text of the stories you send it.
 
 ## Roadmap
 
-O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_news_bot/milestones), com uma issue por tarefa. Resumo:
+The planning is in the [GitHub Milestones](https://github.com/auyber/codice_news_bot/milestones),
+with one issue per task. Summary:
 
-- [x] **Milestone 0: Construção** — base do projeto, scripts de execução e padronização de código (EditorConfig + Prettier)
-- [x] **Milestone 1: Backend** — busca automática nos feeds RSS (com filtro por data, resumo limpo, categoria e imagem) e rotas `/api/news`
-- [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
-- [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
-- [x] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, navegador reaproveitado, testes automatizados, histórico de carrosséis e busca automática agendada
-- [x] **Milestone 5: Visual** — painel em tema escuro com a cor da marca, fundo 3D com chuva de letras que reage ao scroll e formas 3D por tópico em sequência (com um hacker para SEC)
+- [x] **Milestone 0: Setup** — project base, run scripts and code style (EditorConfig + Prettier)
+- [x] **Milestone 1: Backend** — automatic fetch from RSS feeds (with date filter, clean summary, category and image) and `/api/news` routes
+- [x] **Milestone 2: Image generator** — carousel templates, HTML → PNG with Playwright, `/api/carousel/generate` and brand config
+- [x] **Milestone 3: Panel** — list and filter stories, generate the carousel, review texts and download the ZIP
+- [x] **Milestone 4: Improvements** — optional AI (Ollama, Claude and ChatGPT), more sources, full-sentence summaries, reused browser, automated tests, carousel history and scheduled fetching
+- [x] **Milestone 5: Visual** — dark panel with the brand color, 3D letter rain that reacts to scroll and 3D shapes by topic in sequence (with a hacker for SEC)
 
-## Uso de IA neste projeto
+Not planned yet: deploy and login.
 
-Este é um projeto de aprendizado e de portfólio, feito com ajuda de IA (Claude, da
-Anthropic). Para deixar claro como ela entrou:
+## How AI was used in this project
 
-- **Revisão e documentação:** o Claude revisou o código, ajudou a organizar
-  milestones e issues, acompanhou o andamento e escreveu e atualizou este README.
-- **Aulas:** ele também me ajudou a criar aulas em vídeo explicando o código, a
-  partir do próprio projeto, para reforçar o aprendizado.
-- **Modo de IA, painel e Milestone 4:** a integração com a IA (provedores, rotas
-  `/api/ai` e os botões do painel), o front-end do painel nessa fase e o restante
-  das melhorias da Milestone 4 (mais fontes, resumos, testes, histórico e busca
-  agendada) foram implementados com o Claude, para ganhar velocidade. Eu defini o que construir, escolhi as decisões
-  (Ollama como padrão, chaves só no `.env`, aviso do que falta), testei no
-  navegador, revisei e fiz os commits.
-- **Visual e Milestone 5:** o tema escuro e os efeitos 3D (chuva de letras, formas
-  por categoria e o hacker) foram criados com o Claude, a partir da minha ideia de
-  um painel mais interativo e bonito, com cor da marca, sem poluir. Eu escolhi a
-  técnica (Three.js), os tópicos com forma, testei no meu navegador e ajustei
-  o que não ficou bom.
+This is a learning and portfolio project, built with the help of AI (Claude, by
+Anthropic). To be clear about how it was used:
+
+- **Review and documentation:** Claude reviewed the code, helped organize milestones
+  and issues, followed the progress and wrote and updated this README.
+- **Lessons:** it also helped me create video lessons explaining the code, based on
+  the project itself, to reinforce my learning.
+- **AI mode, panel and Milestone 4:** the AI integration (providers, `/api/ai` routes
+  and the panel buttons), the panel front end in that phase and the rest of the
+  Milestone 4 improvements (more sources, summaries, tests, history and scheduled
+  fetching) were implemented with Claude, to gain speed. I defined what to build, made
+  the decisions (Ollama as default, keys only in `.env`, a warning about what is
+  missing), tested in the browser, reviewed and made the commits.
+- **Visual and Milestone 5:** the dark theme and the 3D effects (letter rain, shapes
+  by topic and the hacker) were created with Claude, from my idea of a more
+  interactive and beautiful panel, with the brand color and without clutter. I chose
+  the technique (Three.js) and the topics with a shape, tested in my browser and
+  adjusted what did not look good.
+
+## License
+
+[MIT](LICENSE).
 
 ---
 
-Projeto de estudo e portfólio, por [@auyber](https://github.com/auyber).
+A study and portfolio project by [@auyber](https://github.com/auyber).
