@@ -80,6 +80,48 @@ describe("chat", () => {
     ]);
   });
 
+  it("ignores the thinking blocks of Claude and keeps only the text", async () => {
+    restoreFetch = stubFetch(async () =>
+      jsonResponse({
+        stop_reason: "end_turn",
+        content: [
+          { type: "thinking", thinking: "", signature: "abc" },
+          { type: "text", text: "Answer" },
+        ],
+      }),
+    );
+
+    const reply = await chat("s", "u", { provider: "claude" });
+
+    assert.equal(reply, "Answer");
+  });
+
+  it("gives Claude room to think and still answer", async () => {
+    const calls = [];
+    restoreFetch = stubFetch(async (url, options) => {
+      calls.push(JSON.parse(options.body));
+      return jsonResponse({ content: [{ type: "text", text: "ok" }] });
+    });
+
+    await chat("s", "u", { provider: "claude" });
+
+    assert.ok(calls[0].max_tokens >= 4096);
+  });
+
+  it("fails clearly when the reply of Claude is cut by the limit", async () => {
+    restoreFetch = stubFetch(async () =>
+      jsonResponse({
+        stop_reason: "max_tokens",
+        content: [{ type: "text", text: "A cut capt" }],
+      }),
+    );
+
+    await assert.rejects(
+      chat("s", "u", { provider: "claude" }),
+      /cortada por ser longa demais/,
+    );
+  });
+
   it("asks ChatGPT with the key and asks for JSON when needed", async () => {
     const calls = [];
     restoreFetch = stubFetch(async (url, options) => {

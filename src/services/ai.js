@@ -87,6 +87,11 @@ const askOllama = async (system, user, { json, timeoutMs }) => {
   return data.message.content;
 };
 
+// Newer Claude models can "think" before answering, and that thinking counts
+// against max_tokens. With a small limit the thinking used it all and the reply
+// came back cut or empty, so the limit leaves plenty of room for both
+const CLAUDE_MAX_TOKENS = 4096;
+
 const askClaude = async (system, user, { timeoutMs }) => {
   const { apiKey, model } = config.claude;
   requireApiKey(apiKey, "ANTHROPIC_API_KEY");
@@ -100,14 +105,25 @@ const askClaude = async (system, user, { timeoutMs }) => {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 1024,
+      max_tokens: CLAUDE_MAX_TOKENS,
       system,
       messages: [{ role: "user", content: user }],
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   const data = await readJson(response);
-  return data.content.map((block) => block.text ?? "").join("");
+
+  // Only the "text" blocks are the answer: "thinking" blocks are left out
+  const text = data.content
+    .filter((block) => block.type === "text" || block.type === undefined)
+    .map((block) => block.text ?? "")
+    .join("");
+
+  // A reply that hit the limit is cut in the middle, so it is not used
+  if (data.stop_reason === "max_tokens") {
+    throw new Error("A resposta do Claude foi cortada por ser longa demais.");
+  }
+  return text;
 };
 
 const askChatgpt = async (system, user, { json, timeoutMs }) => {
