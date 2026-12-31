@@ -4,13 +4,14 @@ import { buildShape } from "./shapes.mjs";
 import {
   SHAPE_BY_CATEGORY,
   SHAPE_DURATION_MS,
+  SHAPE_GAP_MS,
+  SHAPE_ORDER,
   DEFAULT_ACCENT,
-  createSpawner,
   easeOutCubic,
   effectsEnabledByDefault,
   hexToRgb,
   lifeEnvelope,
-  oppositeSide,
+  nextShapeIndex,
   planPlacement,
   rainBoost,
   screenToWorld,
@@ -109,126 +110,85 @@ const start = async () => {
     { passive: true },
   );
 
-  // ---- shapes beside the cards ----
-  const spawner = createSpawner({
-    maxActive: 2,
-    minGapMs: 1800,
-    cooldownMs: { SEC: 6000, TECH: 20000 },
-  });
-  const shapes = [];
-  let nextSide = "right";
+  // ---- the shapes, one at a time, on the right side ----
+  // They do not depend on the news: each topic has its turn, one after the
+  // other, and after the last one the first comes back
+  const sequence = {
+    index: 0,
+    current: null,
+    nextAt: performance.now() + 800,
+  };
 
-  const spawnShape = (card, now) => {
-    const category = card.dataset.category;
-    const side = nextSide;
+  const removeShape = () => {
+    if (!sequence.current) {
+      return;
+    }
+    scene.remove(sequence.current.built.group);
+    sequence.current.built.dispose();
+    sequence.current = null;
+  };
+
+  const updateShapes = (now, scrollSpeed) => {
     const content = list.getBoundingClientRect();
     const placement = planPlacement({
       viewportWidth: innerWidth,
       contentLeft: content.left,
       contentRight: content.right,
-      side,
+      side: "right",
     });
+
+    // no room beside the list (narrow screen): only the rain stays
     if (!placement) {
+      removeShape();
+      sequence.nextAt = now + 500;
       return;
     }
 
-    const id = spawner.tryStart(category, now);
-    if (id === null) {
+    if (!sequence.current) {
+      if (now < sequence.nextAt) {
+        return;
+      }
+      const category = SHAPE_ORDER[sequence.index];
+      const built = buildShape(SHAPE_BY_CATEGORY[category], color);
+      built.setOpacity(0);
+      scene.add(built.group);
+      sequence.current = { category, built, startedAt: now, y: null };
+    }
+
+    const shape = sequence.current;
+    const elapsed = now - shape.startedAt;
+    if (elapsed >= SHAPE_DURATION_MS) {
+      removeShape();
+      sequence.index = nextShapeIndex(sequence.index);
+      sequence.nextAt = now + SHAPE_GAP_MS;
       return;
     }
-    nextSide = oppositeSide(side);
 
-    const built = buildShape(SHAPE_BY_CATEGORY[category], color);
-    built.setOpacity(0);
-    scene.add(built.group);
-    shapes.push({
-      id,
-      card,
-      side,
-      placement,
-      built,
-      startedAt: now,
-      leftAt: null,
-      y: null,
-    });
-  };
-
-  const removeShape = (shape) => {
-    scene.remove(shape.built.group);
-    shape.built.dispose();
-    spawner.finish(shape.id);
-    shapes.splice(shapes.indexOf(shape), 1);
-  };
-
-  const updateShapes = (now) => {
     const upp = unitsPerPixel(innerHeight, FOV, CAMERA_Z);
+    const envelope = lifeEnvelope(elapsed, SHAPE_DURATION_MS);
 
-    [...shapes].forEach((shape) => {
-      const elapsed = now - shape.startedAt;
-      const rect = shape.card.getBoundingClientRect();
-      const onScreen = rect.bottom > 0 && rect.top < innerHeight;
-      if (!onScreen && shape.leftAt === null) {
-        shape.leftAt = elapsed;
-      }
+    // it floats a little and follows the scroll: it goes up when the page goes down
+    const bob = Math.sin(elapsed / 900) * 10;
+    const drift = Math.min(Math.max(-scrollSpeed * 0.04, -70), 70);
+    const targetY = innerHeight * 0.5 + bob + drift;
+    shape.y = shape.y === null ? targetY : shape.y + (targetY - shape.y) * 0.1;
 
-      const envelope = lifeEnvelope(elapsed, SHAPE_DURATION_MS, shape.leftAt);
-      if (
-        elapsed >= SHAPE_DURATION_MS ||
-        (shape.leftAt !== null && envelope === 0)
-      ) {
-        removeShape(shape);
-        return;
-      }
+    // it comes in from the right edge of the screen and goes back the same way
+    const slide = (1 - easeOutCubic(envelope)) * 140;
+    const world = screenToWorld(
+      placement.centerX + slide,
+      shape.y,
+      innerWidth,
+      innerHeight,
+      upp,
+    );
+    const scale = (placement.size * upp) / shape.built.height;
 
-      // the shape follows its card while the page scrolls
-      const targetY = Math.min(
-        Math.max(rect.top + rect.height / 2, 80),
-        innerHeight - 80,
-      );
-      shape.y =
-        shape.y === null ? targetY : shape.y + (targetY - shape.y) * 0.12;
-
-      // it comes in from the edge of the screen and goes back the same way
-      const slide =
-        (1 - easeOutCubic(envelope)) * 140 * (shape.side === "left" ? -1 : 1);
-      const world = screenToWorld(
-        shape.placement.centerX + slide,
-        shape.y,
-        innerWidth,
-        innerHeight,
-        upp,
-      );
-      const scale = (shape.placement.size * upp) / shape.built.height;
-
-      shape.built.group.position.set(world.x, world.y, 0);
-      shape.built.group.scale.setScalar(scale);
-      shape.built.update(elapsed / 1000);
-      shape.built.setOpacity(envelope);
-    });
+    shape.built.group.position.set(world.x, world.y, 0);
+    shape.built.group.scale.setScalar(scale);
+    shape.built.update(elapsed / 1000);
+    shape.built.setOpacity(envelope);
   };
-
-  // A card that is almost fully visible calls for its shape
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (!enabled || document.hidden) {
-        return;
-      }
-      const now = performance.now();
-      entries
-        .filter((entry) => entry.isIntersecting)
-        .forEach((entry) => spawnShape(entry.target, now));
-    },
-    { threshold: 0.9 },
-  );
-
-  const watchCards = () => {
-    list.querySelectorAll("li[data-category]").forEach((card) => {
-      observer.unobserve(card);
-      observer.observe(card);
-    });
-  };
-  new MutationObserver(watchCards).observe(list, { childList: true });
-  watchCards();
 
   // ---- loop ----
   let rainClock = Math.random() * 100;
@@ -256,7 +216,7 @@ const start = async () => {
       scroll: scrollY / innerHeight,
       aspect: camera.aspect,
     });
-    updateShapes(now);
+    updateShapes(now, scrollSpeed);
     renderer.render(scene, camera);
   };
 
@@ -277,10 +237,12 @@ const start = async () => {
     document.documentElement.classList.toggle("effects-on", enabled);
 
     if (enabled && !document.hidden) {
+      // when it comes back, the same shape of the sequence appears again
+      sequence.nextAt = performance.now() + 600;
       run();
     } else {
       stop();
-      [...shapes].forEach(removeShape);
+      removeShape();
     }
   };
 
@@ -297,7 +259,7 @@ const start = async () => {
   apply();
 
   // for the tests of the real browser and for curious people
-  window.codiceEffects = { rain, shapes, spawner, scene, camera, renderer };
+  window.codiceEffects = { rain, sequence, scene, camera, renderer };
 };
 
 start();

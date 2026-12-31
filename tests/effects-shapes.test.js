@@ -27,6 +27,40 @@ describe("SHAPE_BY_CATEGORY", () => {
     });
     assert.equal(logic.SHAPE_BY_CATEGORY.NEWS, undefined);
   });
+
+  it("shows the shapes in the order of the topics", () => {
+    assert.deepEqual(logic.SHAPE_ORDER, [
+      "SEC",
+      "IA",
+      "DEV",
+      "WEB",
+      "TOOLS",
+      "TECH",
+    ]);
+  });
+});
+
+describe("nextShapeIndex", () => {
+  it("goes through the shapes one by one", () => {
+    assert.equal(logic.nextShapeIndex(0), 1);
+    assert.equal(logic.nextShapeIndex(4), 5);
+  });
+
+  it("goes back to the first shape after the last", () => {
+    const last = logic.SHAPE_ORDER.length - 1;
+    assert.equal(logic.nextShapeIndex(last), 0);
+  });
+
+  it("visits every shape once in a full turn", () => {
+    const seen = [];
+    let index = 0;
+    for (let turn = 0; turn < logic.SHAPE_ORDER.length; turn += 1) {
+      seen.push(logic.SHAPE_ORDER[index]);
+      index = logic.nextShapeIndex(index);
+    }
+    assert.deepEqual(seen, logic.SHAPE_ORDER);
+    assert.equal(index, 0);
+  });
 });
 
 describe("unitsPerPixel and screenToWorld", () => {
@@ -72,12 +106,7 @@ describe("planPlacement", () => {
   });
 });
 
-describe("oppositeSide and easeOutCubic", () => {
-  it("alternates the sides", () => {
-    assert.equal(logic.oppositeSide("left"), "right");
-    assert.equal(logic.oppositeSide("right"), "left");
-  });
-
+describe("easeOutCubic", () => {
   it("goes from 0 to 1 and stays inside this range", () => {
     assert.equal(logic.easeOutCubic(0), 0);
     assert.equal(logic.easeOutCubic(1), 1);
@@ -97,63 +126,6 @@ describe("lifeEnvelope", () => {
     assert.ok(logic.lifeEnvelope(7000, life) < 1);
     assert.equal(logic.lifeEnvelope(life, life), 0);
     assert.equal(logic.lifeEnvelope(life + 500, life), 0);
-  });
-
-  it("goes away sooner when its card leaves the screen", () => {
-    // the card left at 3 s: at 3.9 s the shape is already gone
-    assert.equal(logic.lifeEnvelope(3000, life, 3000), 1);
-    assert.equal(logic.lifeEnvelope(3450, life, 3000), 0.5);
-    assert.equal(logic.lifeEnvelope(3900, life, 3000), 0);
-  });
-});
-
-describe("createSpawner", () => {
-  it("accepts only the categories that have a shape", () => {
-    const spawner = logic.createSpawner();
-    assert.equal(spawner.tryStart("NEWS", 0), null);
-    assert.equal(spawner.tryStart("INVENTED", 0), null);
-    assert.notEqual(spawner.tryStart("SEC", 0), null);
-  });
-
-  it("limits how many shapes are on the screen", () => {
-    const spawner = logic.createSpawner({ maxActive: 2, minGapMs: 0 });
-    const first = spawner.tryStart("SEC", 0);
-    const second = spawner.tryStart("IA", 10);
-
-    assert.notEqual(second, null);
-    assert.equal(spawner.activeCount, 2);
-    assert.equal(spawner.tryStart("DEV", 20), null);
-
-    spawner.finish(first);
-    assert.equal(spawner.activeCount, 1);
-    assert.notEqual(spawner.tryStart("DEV", 30), null);
-  });
-
-  it("waits a minimum time between two shapes", () => {
-    const spawner = logic.createSpawner({ minGapMs: 1800 });
-    assert.notEqual(spawner.tryStart("SEC", 0), null);
-    assert.equal(spawner.tryStart("IA", 1000), null);
-    assert.notEqual(spawner.tryStart("IA", 1800), null);
-  });
-
-  it("does not repeat the same category before its cooldown", () => {
-    const spawner = logic.createSpawner({
-      maxActive: 5,
-      minGapMs: 0,
-      cooldownMs: { SEC: 6000 },
-      defaultCooldownMs: 9000,
-    });
-
-    const id = spawner.tryStart("SEC", 0);
-    spawner.finish(id);
-    assert.equal(spawner.tryStart("SEC", 5999), null);
-    assert.notEqual(spawner.tryStart("SEC", 6000), null);
-
-    // categories without their own cooldown use the default one
-    const web = spawner.tryStart("WEB", 10000);
-    spawner.finish(web);
-    assert.equal(spawner.tryStart("WEB", 18999), null);
-    assert.notEqual(spawner.tryStart("WEB", 19000), null);
   });
 });
 

@@ -1,7 +1,7 @@
 // The rules of the visual effects, with no browser and no 3D library, so they
 // can be tested with `npm test`
 
-// Which shape appears for each category. NEWS has none on purpose
+// The shape of each topic. NEWS has none on purpose
 export const SHAPE_BY_CATEGORY = {
   SEC: "hacker",
   IA: "network",
@@ -11,13 +11,18 @@ export const SHAPE_BY_CATEGORY = {
   TECH: "chip",
 };
 
+// The shapes come one after the other, in this order, and then start again
+export const SHAPE_ORDER = Object.keys(SHAPE_BY_CATEGORY);
+
 export const DEFAULT_ACCENT = "#E05A2B";
 
-// The margins beside the list must have at least this width to hold a shape
+// The margin beside the list must have at least this width to hold a shape
 export const MIN_MARGIN_PX = 120;
 export const MAX_SHAPE_PX = 170;
 
 export const SHAPE_DURATION_MS = 7500;
+// Pause between a shape going away and the next one coming
+export const SHAPE_GAP_MS = 1200;
 
 const FADE_IN_MS = 700;
 const FADE_OUT_MS = 900;
@@ -84,63 +89,20 @@ export const planPlacement = ({
   };
 };
 
-export const oppositeSide = (side) => (side === "left" ? "right" : "left");
-
 export const easeOutCubic = (t) => 1 - (1 - Math.min(Math.max(t, 0), 1)) ** 3;
 
-// 0 to 1 over the life of a shape: fades in, stays, fades out.
-// `leftAt` is the moment (ms since it started) its card left the screen: the
-// shape then goes away earlier instead of staying beside nothing
-export const lifeEnvelope = (elapsedMs, durationMs, leftAt = null) => {
-  const endAt =
-    leftAt === null ? durationMs : Math.min(durationMs, leftAt + FADE_OUT_MS);
+// 0 to 1 over the life of a shape: fades in, stays, fades out
+export const lifeEnvelope = (elapsedMs, durationMs) => {
   const appear = elapsedMs / FADE_IN_MS;
-  const vanish = (endAt - elapsedMs) / FADE_OUT_MS;
+  const vanish = (durationMs - elapsedMs) / FADE_OUT_MS;
 
   return Math.min(Math.max(Math.min(appear, vanish), 0), 1);
 };
 
+// The next position of the sequence, going back to the first after the last
+export const nextShapeIndex = (index, total = SHAPE_ORDER.length) =>
+  (index + 1) % total;
+
 // The rain falls faster while the page scrolls: 1 when still, up to 1 + max
 export const rainBoost = (scrollSpeedPxPerSecond, max = 4) =>
   1 + Math.min(Math.abs(scrollSpeedPxPerSecond) / 900, max);
-
-// Decides when a shape can appear, so the screen never fills up
-export const createSpawner = ({
-  maxActive = 2,
-  minGapMs = 1800,
-  cooldownMs = {},
-  defaultCooldownMs = 9000,
-} = {}) => {
-  const active = new Set();
-  const lastByCategory = new Map();
-  let lastStart = -Infinity;
-  let counter = 0;
-
-  return {
-    // Returns an id when the shape can appear now, or null
-    tryStart(category, now) {
-      if (!SHAPE_BY_CATEGORY[category]) {
-        return null;
-      }
-      if (active.size >= maxActive || now - lastStart < minGapMs) {
-        return null;
-      }
-      const cooldown = cooldownMs[category] ?? defaultCooldownMs;
-      if (now - (lastByCategory.get(category) ?? -Infinity) < cooldown) {
-        return null;
-      }
-
-      counter += 1;
-      active.add(counter);
-      lastStart = now;
-      lastByCategory.set(category, now);
-      return counter;
-    },
-    finish(id) {
-      active.delete(id);
-    },
-    get activeCount() {
-      return active.size;
-    },
-  };
-};

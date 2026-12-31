@@ -98,15 +98,15 @@ As **Milestones 0 (Construção)**, **1 (Backend)**, **2 (Gerador de imagens)**,
 - Fundo 3D feito com [Three.js](https://threejs.org/): uma chuva de letras e
   símbolos em profundidade que cai mais rápido enquanto a página rola e se mexe
   de leve com o mouse
-- Formas 3D nas laterais da lista: quando uma notícia aparece inteira na tela,
-  surge uma forma da categoria dela, acompanha a notícia e some em seguida. SEC é
-  um hacker encapuzado com notebook e escudo; IA é uma rede de pontos; DEV é
-  `</>`; WEB é um globo; TOOLS é uma engrenagem; TECH é um chip. NEWS não tem
-  forma. No máximo duas aparecem ao mesmo tempo, com intervalo entre elas
+- Formas 3D na lateral direita, uma de cada vez e sem depender das notícias da
+  tela: cada tópico tem a sua vez, uma forma entra, flutua, acompanha o scroll e
+  sai, e então entra a próxima. A ordem é SEC (hacker encapuzado com notebook e
+  escudo), IA (rede de pontos), DEV (`</>`), WEB (globo), TOOLS (engrenagem) e
+  TECH (chip); depois do último, volta ao hacker
 - Botão **Efeitos 3D** para ligar e desligar, com a escolha guardada no navegador.
   Os efeitos começam desligados para quem pede "reduzir movimento" no sistema,
   não aparecem sem WebGL, pausam quando a aba fica escondida e, em telas
-  estreitas (sem espaço nas laterais), mostram só a chuva
+  estreitas (sem espaço na lateral), mostram só a chuva
 - A biblioteca `three` é servida pelo próprio servidor (`/vendor/three/`), então
   funciona sem internet
 
@@ -176,7 +176,7 @@ o navegador e sem mexer no seu banco, na pasta `output/` ou no `.env`: os feeds,
 IAs e o Playwright são simulados. Eles cobrem a limpeza dos resumos, a leitura dos
 feeds, a camada de IA com os três provedores, a geração dos slides, o histórico, o
 agendador e as rotas da API. Do painel, só as regras dos efeitos 3D (cores, posição
-das formas, tempo de vida e limite de formas na tela, em `src/public/effects/logic.mjs`)
+da forma, tempo de vida e ordem da sequência, em `src/public/effects/logic.mjs`)
 e os arquivos servidos são testados. O que **não** é testado de forma automática é o
 que aparece na tela (o HTML, o JavaScript e o desenho 3D no navegador): isso é
 conferido na mão.
@@ -384,7 +384,7 @@ O planejamento fica nas [Milestones do GitHub](https://github.com/auyber/codice_
 - [x] **Milestone 2: Gerador de imagens** — templates do carrossel, HTML → PNG com Playwright, rota `/api/carousel/generate` e config da marca
 - [x] **Milestone 3: Painel** — listar e filtrar as notícias, gerar o carrossel, revisar os textos e baixar o ZIP
 - [x] **Milestone 4: Melhorias** — IA opcional (Ollama, Claude e ChatGPT), mais fontes de notícias, resumos em frases completas, navegador reaproveitado, testes automatizados, histórico de carrosséis e busca automática agendada
-- [x] **Milestone 5: Visual** — painel em tema escuro com a cor da marca, fundo 3D com chuva de letras que reage ao scroll e formas 3D por categoria (com um hacker para SEC)
+- [x] **Milestone 5: Visual** — painel em tema escuro com a cor da marca, fundo 3D com chuva de letras que reage ao scroll e formas 3D por tópico em sequência (com um hacker para SEC)
 
 ## Uso de IA neste projeto
 
@@ -404,7 +404,7 @@ Anthropic). Para deixar claro como ela entrou:
 - **Visual e Milestone 5:** o tema escuro e os efeitos 3D (chuva de letras, formas
   por categoria e o hacker) foram criados com o Claude, a partir da minha ideia de
   um painel mais interativo e bonito, com cor da marca, sem poluir. Eu escolhi a
-  técnica (Three.js), as categorias com forma, testei no meu navegador e ajustei
+  técnica (Three.js), os tópicos com forma, testei no meu navegador e ajustei
   o que não ficou bom.
 
 ---
